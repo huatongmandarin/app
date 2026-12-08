@@ -522,6 +522,16 @@ tr.hl-row td{background:var(--or-50)}
 .hm-card .chip{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.4);color:#fff}
 .hm-from{margin-top:auto;padding-top:14px;text-align:center;font-size:14px;font-weight:700}.hm-from b{font-size:21px;font-family:var(--font-h)}
 .hm-tabs{justify-content:center;margin-bottom:18px}
+.hm-kats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:clamp(14px,2vw,26px)}
+.hm-kat{display:flex;flex-direction:column;gap:8px;background:#fff;border-radius:24px;padding:24px;box-shadow:var(--shadow);border:2px solid transparent;color:inherit;text-decoration:none;transition:transform .2s var(--ease),border-color .2s}
+.hm-kat:hover{transform:translateY(-4px);border-color:var(--or)}.hm-kat b{font-family:var(--font-h);font-size:clamp(22px,2vw,30px)}.hm-kat p{color:var(--ink-2);margin:0;flex:1}
+.hm-kat-i{font-size:clamp(40px,3.4vw,56px);line-height:1}.hm-kat .hm-from{margin:0}.hm-kat-go{font-weight:800;color:var(--or-d,#E0601F);display:inline-flex;align-items:center;gap:6px}.hm-kat-go svg{width:16px;height:16px}
+.hm-search{display:flex;align-items:center;gap:8px;max-width:620px;margin:26px auto 14px;background:#fff;border-radius:999px;padding:4px 6px 4px 18px;box-shadow:var(--shadow)}.hm-search svg{width:18px;height:18px;opacity:.55}.hm-search .input{border:0;box-shadow:none;background:none}
+.hm-cari-h{text-align:center;font-weight:800;margin:6px 0 12px;color:var(--ink-2)}
+.hm-pj{margin-top:22px}.hm-pj .hm-prices{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}.hm-pj h3{font-family:var(--font-h);font-size:20px;margin:0 0 10px}
+.hm-pp{min-height:70vh}.hm-back{font-weight:800;color:var(--ink-2);text-decoration:none}.hm-pp-h{display:flex;align-items:center;gap:18px;margin:14px 0 18px}.hm-pp-h h1{font-family:var(--font-h);font-size:clamp(30px,4vw,54px);margin:0;line-height:1.05}.hm-pp-h p{margin:6px 0 0;color:var(--ink-2)}
+.hm-pp .hm-tabs{justify-content:flex-start}.hm-pp .hm-tabs a{text-decoration:none}.hm-pp-f{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:26px}
+
 .hm-prices{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
 .hm-pt{background:#fff;border-radius:20px;overflow:hidden;box-shadow:var(--shadow);border:1px solid var(--line)}
 .hm-pth{color:#fff;padding:12px 16px}.hm-pth b{display:block;font-family:var(--font-h);font-weight:600;font-size:18px}.hm-pth span{font-size:12.5px;opacity:.92;font-weight:700}
@@ -617,7 +627,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jsq = s => String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-const rp = n => 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
+const rp = n => { const v = Math.round((Number(n) || 0) * 100) / 100; return 'Rp ' + v.toLocaleString('id-ID', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
 const pad = n => String(n).padStart(2, '0');
 const pad3 = n => String(n).padStart(3, '0');
 const BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
@@ -1146,10 +1156,11 @@ function invDocHTML(i) {
     <div class="doc-h"><img src="${LOGO}" alt=""><div style="flex:1"><h2>${esc(st.namaLembaga || 'Huatong')}</h2><div class="small muted">${esc(st.alamat || '')}${st.wa ? ' · WA ' + esc(st.wa) : ''}</div></div><div style="text-align:right"><div class="hl" style="font-size:22px">Invoice</div><div class="small muted">${esc(i.id)}</div></div></div>
     <div class="stamp ${s === 'lunas' ? 'paid' : s === 'menunggu' ? 'wait' : 'unpaid'}">${s === 'lunas' ? 'LUNAS' : s === 'menunggu' ? 'DICEK' : 'BELUM LUNAS'}</div>
     <table><tr><td style="width:130px" class="muted">Kepada</td><td>Orang tua / wali dari <b>${esc(m.nama || '-')}</b> (${esc(i.muridId)})</td></tr>
-    <tr><td class="muted">Program</td><td>${esc(progOf(m.prog).nama)}${m.freq ? ' · ' + esc(paketNama(m)) : ''}${m.level ? ' · ' + esc(m.level) : ''}</td></tr>
+    <tr><td class="muted">Program</td><td>${esc(progOf(i.prog || m.prog).nama)}${i.jenis === 'paket' && i.freq ? ' · ' + esc(paketNama({ freq: i.freq, bayar: i.bayar, paketN: i.paketN || i.kuota })) : i.jenis === 'sesi' ? ' · Per sesi' : m.freq ? ' · ' + esc(paketNama(m)) : ''}${m.level ? ' · ' + esc(m.level) : ''}</td></tr>
     <tr><td class="muted">Tanggal</td><td>${fmtDateLong(i.tgl)}</td></tr><tr><td class="muted">Jatuh tempo</td><td><b>${fmtDateLong(i.jatuhTempo)}</b></td></tr>
     <tr class="line"><td colspan="2"><table><tr><th>Keterangan</th><th style="text-align:right">Jumlah</th></tr>
-      <tr><td>${esc(invJudul(i))}${i.jenis === 'sesi' ? ` × ${rp(i.harga)}` : ''}${i.catatan ? `<div class="small muted">${esc(i.catatan)}</div>` : ''}</td><td style="text-align:right">${rp(i.nominal + (Number(i.diskon) || 0))}</td></tr>
+      ${i.jenis === 'sesi' && (i.rincian || []).length ? `<tr><td colspan="2"><b>${esc(invJudul(i))}</b>${i.catatan ? `<div class="small muted">${esc(i.catatan)}</div>` : ''}</td></tr>${i.rincian.map((r, n) => `<tr><td class="small">${n + 1}. ${fmtDateLong(r.tgl)}${r.status && r.status !== 'Hadir' ? ` <span class="muted">(${esc(r.status)})</span>` : ''}</td><td style="text-align:right" class="small">${rp(r.harga)}</td></tr>`).join('')}${Number(i.diskon) ? `<tr><td>Subtotal</td><td style="text-align:right">${rp(i.nominal + Number(i.diskon))}</td></tr>` : ''}`
+      : `<tr><td>${esc(invJudul(i))}${i.jenis === 'sesi' ? ` × ${rp(i.harga)}` : ''}${i.catatan ? `<div class="small muted">${esc(i.catatan)}</div>` : ''}</td><td style="text-align:right">${rp(i.nominal + (Number(i.diskon) || 0))}</td></tr>`}
       ${Number(i.diskon) ? `<tr><td>Diskon</td><td style="text-align:right">− ${rp(i.diskon)}</td></tr>` : ''}
       <tr class="line"><td><b>Total</b></td><td style="text-align:right" class="tot">${rp(i.nominal)}</td></tr></table></td></tr>
     ${s === 'lunas' ? `<tr><td class="muted">Dibayar</td><td>${fmtDateLong(i.tglBayar)}${i.metode ? ' · ' + esc(i.metode) : ''}</td></tr>` : `<tr><td class="muted">Pembayaran</td><td>${esc(st.rekening || 'Hubungi admin')}</td></tr>`}
@@ -1159,7 +1170,17 @@ function invDocHTML(i) {
 /* ---------- gaji laoshi ---------- */
 function feeFor(gid, pid) { const g = G('guru', gid) || {}, p = progOf(pid); return Number((g.fee || {})[pid]) || Number(p.feeGuru) || 0; }
 /** fee laoshi per sesi untuk 1 kelas: fee khusus kelas → fee program kelas → (kelas grup campuran) fee tertinggi dari program murid di kelas */
+/** jam mengajar = gabungan jam murid yang HADIR (mis. A 08:00–09:30 + B 08:30–10:00 = 2 jam; hanya A = 1,5 jam) */
+function jamHadir(s) {
+  const iv = s.muridIds.filter(mid => (G('absm', absmKey(s, mid)) || {}).status === 'Hadir').map(mid => { const x = sjm(s, mid), a = hmToMin(x.j); return [a, a + (+x.d || 60)]; }).sort((a, b) => a[0] - b[0]);
+  let tot = 0, cs = -1, ce = -1;
+  iv.forEach(([a, b]) => { if (a > ce) { if (ce > cs) tot += ce - cs; cs = a; ce = b; } else ce = Math.max(ce, b); });
+  if (ce > cs) tot += ce - cs;
+  return Math.round(tot / 60 * 100) / 100;
+}
+const fmtJam = j => (Math.round(j * 100) / 100).toLocaleString('id-ID') + ' jam';
 function feeKelas(gid, k, s) {
+  if (k.feeTipe === 'jam' && +k.feeJam) return Math.round(+k.feeJam * (s ? jamHadir(s) : (+k.durasi || 60) / 60) * 100) / 100;
   if (+k.fee) return +k.fee;
   if (k.fleks) { const ms = (s ? s.muridIds : Object.keys(k.slotM || {})).map(mid => G('murid', mid)).filter(Boolean), dur = s ? s.durasi : 120;
     const r = ms.map(m => feeFor(gid, m.prog) / (+progOf(m.prog).durasi || 60)).filter(Boolean); return r.length ? Math.round(Math.max(...r) * dur / 1000) * 1000 : 0; }
@@ -1179,7 +1200,7 @@ function gajiCalc(gid, ym) {
     else if (mi) { st = 'Tanpa absen pulang'; bayar = fee; }
     else if (s.tgl > today || (s.tgl === today && sessTimes(s).en > nowServer())) { st = 'Terjadwal'; bayar = 0; }
     else { st = 'Tidak absen'; bayar = 0; }
-    rows.push({ tgl: s.tgl, jam: s.jam, kelas: kelasNama(s.k), prog: kelasProgNama(s.k), murid: s.muridIds.length, status: st, fee, bayar, telat: mi && mi.telat ? mi.telat : 0 });
+    rows.push({ tgl: s.tgl, jam: s.jam, kelas: kelasNama(s.k), prog: kelasProgNama(s.k) + (s.k.feeTipe === 'jam' && +s.k.feeJam ? ` · ${fmtJam(jamHadir(s))} × ${rp(s.k.feeJam)}` : ''), murid: s.muridIds.length, status: st, fee, bayar, telat: mi && mi.telat ? mi.telat : 0 });
   });
   L('trial').filter(t => t.guruId === gid && (t.tglTrial || '').startsWith(ym) && ['Sudah trial', 'Daftar'].includes(t.status)).forEach(t => {
     const fee = Number(SET().feeTrial) || 0;
@@ -1379,9 +1400,11 @@ function hargaProg(p, freq, bayar) {
   const h = (p.harga || {})[freq] || {};
   return +(bayar === '3bulan' ? h.p3 : h.b) || 0;
 }
-const kuotaPaket = (freq, bayar) => freq === 'sesi' ? 0 : (+freq || 4) * (bayar === '3bulan' ? 3 : 1);
+const kuotaPaket = (freq, bayar, n) => freq === 'sesi' ? 0 : bayar === 'paket' ? (+n || 0) : (+freq || 4) * (bayar === '3bulan' ? 3 : 1);
 function paketNama(m) {
   if (m.billing === 'sesi' || m.freq === 'sesi') return 'Per sesi';
+  if (m.bayar === 'paket') return `Paket ${+m.paketN || 0} pertemuan${['4', '8', '12'].includes(String(m.freq)) ? ' · ' + (+m.freq / 4) + 'x seminggu' : ''}`;
+  if (m.freq && !['4', '8', '12'].includes(String(m.freq))) return `Paket ${m.freq} pertemuan`;
   if (m.freq) return `${m.freq}x/bulan · ${m.bayar === '3bulan' ? 'Paket 3 bulan' : 'Per bulan'}`;
   return BILL[m.billing] || '-';
 }
@@ -1663,7 +1686,7 @@ const Mock = {
     (R.qres || (R.qres = {}))[id] = row; this.persist(); return { ok: true, row: clone(row) };
   },
   async pubFile(id) { this.sync(); const st = ((this.db.rows.set || {}).main || {}), f = this.files[id]; if (!f || f.kind !== 'publik' || !(st.galeri || []).includes(id)) return { error: 'Foto tidak ditemukan' }; return { name: f.name, mime: f.mime, b64: f.b64 }; },
-  async pub() { this.sync(); const R = this.db.rows, st = (R.set || {}).main || {}, pk = {}; ['namaLembaga', 'tagline', 'alamat', 'wa', 'ig', 'maps', 'homeJudul', 'homeDesk', 'igPosts', 'galeri', 'homeTanpaHarga'].forEach(k => { if (st[k] != null) pk[k] = st[k]; }); return { set: pk, prog: Object.entries(R.prog || {}).filter(([, d]) => !d.arsip).map(([id, d]) => ({ id, ...pick0(d, ['jenis', 'kelas', 'nama', 'tipe', 'mode', 'durasi', 'kapasitas', 'warna', 'harga', 'hargaSesi', 'label', 'urut']) })) }; },
+  async pub() { this.sync(); const R = this.db.rows, st = (R.set || {}).main || {}, pk = {}; ['namaLembaga', 'tagline', 'alamat', 'wa', 'ig', 'maps', 'homeJudul', 'homeDesk', 'igPosts', 'galeri', 'homeTanpaHarga'].forEach(k => { if (st[k] != null) pk[k] = st[k]; }); return { set: pk, prog: Object.entries(R.prog || {}).filter(([, d]) => !d.arsip).map(([id, d]) => ({ id, ...pick0(d, ['jenis', 'kelas', 'nama', 'tipe', 'mode', 'durasi', 'kapasitas', 'warna', 'harga', 'hargaSesi', 'label', 'urut', 'kategori']) })) }; },
   async stats(t) { this.sync(); const fs = Object.values(this.files); const by = {}; fs.forEach(f => by[f.kind] = (by[f.kind] || 0) + f.b64.length * .75); return { files: fs.length, fileBytes: sum(fs, f => f.b64.length * .75), fileByKind: by, records: sum(Object.values(this.db.rows), o => Object.keys(o).length), dbBytes: (localStorage.getItem(MKEY) || '').length }; }
 };
 /** sisa paket (hanya tagihan lunas) − absensi terhitung; kirim pengumuman otomatis saat sisa ≤ 1 */
@@ -2107,7 +2130,7 @@ const KELAS_SEK = ['TK A', 'TK B', 'SD 1', 'SD 2', 'SD 3', 'SD 4', 'SD 5', 'SD 6
 function formMurid(id, pre = {}) {
   const m = id ? { ...G('murid', id) } : { status: 'Aktif', tglMasuk: todayStr(), level: 'Pemula', freq: '4', bayar: 'bulan', ...pre };
   if (!m.freq) { m.freq = m.billing === 'sesi' ? 'sesi' : String([4, 8, 12].includes(+m.kuota) ? +m.kuota : 4); m.bayar = m.bayar || 'bulan'; }
-  m.freqN = ['4', '8', '12', 'sesi'].includes(String(m.freq)) ? '' : String(m.freq);
+  if (!['4', '8', '12', 'sesi'].includes(String(m.freq))) { const n = slotsPerWeek(m.id); m.paketN = m.paketN || +m.freq; m.bayar = 'paket'; m.freq = n >= 3 ? '12' : n === 2 ? '8' : '4'; }
   let p = G('prog', m.prog); if (!p || p.arsip || !p.jenis) p = progList().find(x => x.jenis) || progList()[0] || {};
   window.__trialRef = pre.trialId || ''; window.__mEdit = m;
   const jenisList = JENIS.filter(j => progList().some(x => x.jenis === j));
@@ -2126,17 +2149,17 @@ function formMurid(id, pre = {}) {
     <div class="field"><label>Program</label><select class="input" name="pKelas" onchange="mpCascade('kelas')"></select></div>
     <div class="field" id="pDurF"><label>Durasi</label><select class="input" name="prog" onchange="mpCascade('prog')"></select></div>
     <div class="field"><label>Pertemuan</label><select class="input" name="freq" onchange="mpPrice()"></select></div>
-    <div class="field hidden" id="freqNF"><label>Jumlah pertemuan / bulan</label><input class="input" type="number" name="freqN" min="1" max="60" value="${esc(m.freqN)}" placeholder="contoh: 20" oninput="mpPrice()"></div>
-    <div class="field" id="bayarF"><label>Pembayaran</label><select class="input" name="bayar" onchange="mpPrice()"><option value="bulan" ${m.bayar !== '3bulan' ? 'selected' : ''}>Per bulan</option><option value="3bulan" ${m.bayar === '3bulan' ? 'selected' : ''}>Paket 3 bulan (hemat)</option></select></div>
+    <div class="field" id="bayarF"><label>Pembayaran</label><select class="input" name="bayar" onchange="mpPrice()"><option value="bulan" ${!['3bulan', 'paket'].includes(m.bayar) ? 'selected' : ''}>Per bulan</option><option value="3bulan" ${m.bayar === '3bulan' ? 'selected' : ''}>Per paket · 3 bulan (hemat)</option><option value="paket" ${m.bayar === 'paket' ? 'selected' : ''}>Per paket · custom (isi jumlah pertemuan)</option></select></div>
+    <div class="field hidden" id="paketNF"><label>Jumlah pertemuan dalam paket</label><input class="input" type="number" name="paketN" min="1" max="200" value="${esc(m.paketN || '')}" placeholder="contoh: 20" oninput="mpPrice()"><span class="hint">Jadwal mengikuti pilihan Pertemuan (mis. 8x/bulan = 2x seminggu). Tagihan berikutnya muncul saat paket hampir habis.</span></div>
     ${sel('Level', 'level', LEVELS, m.level || 'Pemula')}
     ${sel('Report card', 'raporMode', [['bulan', 'Per bulan'], ['paket', 'Per paket (sesuai siklus pembayaran)']], m.raporMode || 'bulan')}
     <div class="full price-box" id="priceBox"></div>
-    <div class="field"><label>Harga khusus (opsional)</label><input class="input" type="number" name="hargaKhusus" min="0" step="1000" value="${esc(m.gratis ? '' : (m.hargaKhusus || ''))}" placeholder="kosong = harga pricelist" oninput="mpPrice()" ${m.gratis ? 'disabled' : ''}>
+    <div class="field"><label>Harga khusus (opsional)</label><input class="input" type="number" name="hargaKhusus" min="0" step="0.01" value="${esc(m.gratis ? '' : (m.hargaKhusus || ''))}" placeholder="kosong = harga pricelist" oninput="mpPrice()" ${m.gratis ? 'disabled' : ''}>
       <label class="check" style="margin-top:6px"><input type="checkbox" name="gratis" value="1" ${m.gratis ? 'checked' : ''} onchange="this.form.hargaKhusus.disabled=this.checked;mpPrice()"> <b>Gratis</b> <span class="xs muted">(Rp0 — tagihan otomatis lunas)</span></label></div>
     <div class="field" id="kuotaAwalF"><label>Sisa pertemuan (sudah dibayar)</label><div class="row" style="gap:6px;flex-wrap:nowrap"><input class="input" type="number" name="kuotaAwal" min="0" value="${esc(m.kuotaAwal || 0)}" style="max-width:90px"><span class="small muted nowrap">per</span><input class="input" type="date" name="paketMulai" value="${esc(m.paketMulai || m.tglMasuk || todayStr())}"></div><span class="hint">Sisa pertemuan yang sudah dibayar pada tanggal tsb (mis. sisa November = 3 per 1 Des). Absensi mulai tanggal itu otomatis memotong sisa.</span></div>
-    <div class="sec">Periode khusus <span class="xs muted" style="font-weight:700;text-transform:none;letter-spacing:0">— libur, pindah kelas sementara, program/harga beda per bulan, gratis</span></div>
+    <div class="sec">Periode khusus <span class="xs muted" style="font-weight:700;text-transform:none;letter-spacing:0">— libur, pindah kelas sementara, program/harga beda, gratis (per tanggal)</span></div>
     <div class="full" id="prBox">${(m.cuti || []).concat(m.khusus || []).map(prRow).join('')}</div>
-    <div class="full row" style="margin-top:-4px"><button type="button" class="btn sm ghost" onclick="$('#prBox').insertAdjacentHTML('beforeend',prRow({jenis:'libur'}))">${ic('plus')} Tambah periode</button><span class="xs muted">Contoh: libur Desember · Jan–Feb ambil Onsite 60′ 8x Rp1.600.000 · Gratis 1 bulan</span></div>
+    <div class="full row" style="margin-top:-4px"><button type="button" class="btn sm ghost" onclick="$('#prBox').insertAdjacentHTML('beforeend',prRow({jenis:'libur'}))">${ic('plus')} Tambah periode</button><span class="xs muted">Contoh: libur 20 Des–3 Jan · mulai 15 Jan ambil Onsite 60′ 8x (harga otomatis) · Gratis 15 Des–14 Jan</span></div>
     <div class="sec">Jadwal les</div>
     <div class="full" id="jadwalBox"></div>
   </form>`, `<button class="btn ghost" onclick="closeModal()">Batal</button><button class="btn" onclick="$('#fM').requestSubmit()">${ic('ok')} Simpan</button>`, 'wide');
@@ -2155,9 +2178,9 @@ function mpCascade(level, preset) {
     $('#pDurF').classList.toggle('hidden', ps.length < 2);
   }
   const p = progOf(f.prog.value), cur = f.freq.value || m.freq;
-  const list = ['4', '8', '12'].filter(x => hargaProg(p, x, 'bulan') || hargaProg(p, x, '3bulan')).concat(['c', 'sesi']);
-  const fl = list.length > 2 ? list : ['4', '8', '12', 'c', 'sesi'], want = ['4', '8', '12', 'sesi'].includes(String(cur)) ? cur : (cur ? 'c' : '');
-  f.freq.innerHTML = opts(fl.map(x => [x, x === 'c' ? 'Custom (isi jumlah pertemuan)' : FREQ[x]]), fl.includes(want) ? want : fl[0]);
+  const list = ['4', '8', '12'].filter(x => hargaProg(p, x, 'bulan') || hargaProg(p, x, '3bulan')).concat(['sesi']);
+  const fl = list.length > 1 ? list : ['4', '8', '12', 'sesi'];
+  f.freq.innerHTML = opts(fl.map(x => [x, FREQ[x]]), fl.includes(String(cur)) ? String(cur) : fl[0]);
   const kn = p.kelas || p.nama || '';
   if (/HSK/.test(kn) && !/HSK/.test(f.level.value)) f.level.value = 'HSK 1';
   if (/TOCFL/.test(kn) && !/TOCFL/.test(f.level.value)) f.level.value = 'TOCFL Novice';
@@ -2165,10 +2188,10 @@ function mpCascade(level, preset) {
 }
 function mpPrice() {
   const f = $('#fM'); if (!f || !f.prog) return;
-  const p = progOf(f.prog.value), fq = mpFreq(f), by = fq === 'sesi' ? 'bulan' : f.bayar.value, free = f.gratis && f.gratis.checked;
-  $('#bayarF').classList.toggle('hidden', fq === 'sesi'); $('#kuotaAwalF').classList.toggle('hidden', fq === 'sesi'); $('#freqNF').classList.toggle('hidden', f.freq.value !== 'c');
-  const base = hargaBase(p, fq, by), khusus = free ? 0 : +f.hargaKhusus.value || 0, kuota = kuotaPaket(fq, by), normal = by === '3bulan' && ['4', '8', '12'].includes(fq) ? hargaProg(p, fq, 'bulan') * 3 : 0;
-  $('#priceBox').innerHTML = `<div><div class="xs b muted">BIAYA ${fq === 'sesi' ? 'PER SESI' : by === '3bulan' ? 'PAKET 3 BULAN' : 'PER BULAN'}</div><div class="pv">${free ? 'GRATIS' : rp(khusus || base)}</div>${free ? '<span class="xs" style="color:var(--green-d);font-weight:800">promo — tagihan Rp0 otomatis lunas</span>' : khusus && khusus !== base ? `<s>${rp(base)}</s> <span class="xs">harga khusus</span>` : !['4', '8', '12', 'sesi'].includes(fq) && base ? '<span class="xs" style="color:var(--amber-d);font-weight:800">perkiraan dari harga 4x — isi harga khusus bila berbeda</span>' : normal > base ? `<s>${rp(normal)}</s> <span class="xs" style="color:var(--green-d);font-weight:800">hemat ${rp(normal - base)}</span>` : ''}</div>
+  const p = progOf(f.prog.value), fq = mpFreq(f), by = fq === 'sesi' ? 'bulan' : f.bayar.value, free = f.gratis && f.gratis.checked, pn = +f.paketN.value || 0;
+  $('#bayarF').classList.toggle('hidden', fq === 'sesi'); $('#kuotaAwalF').classList.toggle('hidden', fq === 'sesi'); $('#paketNF').classList.toggle('hidden', by !== 'paket');
+  const base = hargaBase(p, fq, by, pn), khusus = free ? 0 : +f.hargaKhusus.value || 0, kuota = kuotaPaket(fq, by, pn), normal = by === '3bulan' && ['4', '8', '12'].includes(fq) ? hargaProg(p, fq, 'bulan') * 3 : 0;
+  $('#priceBox').innerHTML = `<div><div class="xs b muted">BIAYA ${fq === 'sesi' ? 'PER SESI' : by === '3bulan' ? 'PAKET 3 BULAN' : by === 'paket' ? `PAKET ${pn || '?'} PERTEMUAN` : 'PER BULAN'}</div><div class="pv">${free ? 'GRATIS' : rp(khusus || base)}</div>${free ? '<span class="xs" style="color:var(--green-d);font-weight:800">promo — tagihan Rp0 otomatis lunas</span>' : khusus && khusus !== base ? `<s>${rp(base)}</s> <span class="xs">harga khusus</span>` : by === 'paket' && base ? `<span class="xs" style="color:var(--amber-d);font-weight:800">${rp(base / (pn || 1))} / pertemuan (dari harga ${fq}x/bulan) — isi harga khusus bila berbeda</span>` : normal > base ? `<s>${rp(normal)}</s> <span class="xs" style="color:var(--green-d);font-weight:800">hemat ${rp(normal - base)}</span>` : ''}</div>
     <div class="small" style="flex:1;min-width:180px">${fq === 'sesi' ? 'Ditagih sesuai jumlah pertemuan yang diikuti' : `<b>${kuota} pertemuan</b> · ${p.durasi} menit/pertemuan<br>Tagihan berikutnya otomatis saat sisa pertemuan ≤ ${SET().paketWarn ?? 2}`}<div class="muted">${esc(p.nama)} · ${esc(p.mode || '')}</div></div>${!base && !khusus && !free ? `<div class="small" style="color:var(--red)">${fq === 'sesi' ? 'Isi <b>harga khusus</b> per sesi di bawah (program ini belum punya harga per sesi)' : 'Harga belum diisi di Pengaturan → Program & harga'}</div>` : ''}`;
 }
 const slotRow = (h = 1, j = '') => `<div class="slot-row"><select class="input" data-s="h">${[1, 2, 3, 4, 5, 6, 0].map(i => `<option value="${i}" ${+h === i ? 'selected' : ''}>${HARI[i]}</option>`).join('')}</select><input class="input" type="time" data-s="j" value="${esc(j)}" step="300"><button type="button" class="icon-btn danger" onclick="const b=this.closest('[id]');this.parentElement.remove();window.__slotCk&&window.__slotCk()">${ic('x')}</button><div class="sck"></div></div>`;
@@ -2240,13 +2263,13 @@ async function saveMurid(e, id) {
   e.preventDefault();
   const form = e.target, f = formData(form), isNew = !id, mid = id || nextId('murid', 'HT');
   if (!f.prog) return toast('Pilih program dulu', true);
-  const freq = mpFreq(form), free = !!f.gratis;
-  if (!freq || freq === '0') return toast('Isi jumlah pertemuan custom', true);
+  const freq = mpFreq(form), free = !!f.gratis, pn = Math.round(+f.paketN || 0);
+  if (freq !== 'sesi' && f.bayar === 'paket' && pn < 1) return toast('Isi jumlah pertemuan dalam paket', true);
   if (freq === 'sesi' && !hargaProg(progOf(f.prog), 'sesi') && !(+f.hargaKhusus) && !free) return toast('Isi harga khusus per sesi', true);
   const pr = prRead(); if (pr.err) return toast(pr.err, true);
   const old = G('murid', mid) || {}, p = progOf(f.prog), bayar = freq === 'sesi' ? 'bulan' : f.bayar;
-  const base = hargaBase(p, freq, bayar), billing = freq === 'sesi' ? 'sesi' : 'paket';
-  const m = { ...old, id: mid, nama: f.nama, kelasSekolah: f.kelasSekolah, sekolah: f.sekolah, alamat: f.alamat, wa: f.wa, tglMasuk: f.tglMasuk, status: f.status, catatan: f.catatan, prog: f.prog, level: f.level, raporMode: f.raporMode || 'bulan', freq, bayar, billing, gratis: free, hargaKhusus: free ? 0 : +f.hargaKhusus || 0, harga: free ? 0 : +f.hargaKhusus || base, kuota: kuotaPaket(freq, bayar), kuotaAwal: +f.kuotaAwal || 0, cuti: pr.cuti, khusus: pr.khusus, kode: old.kode || randDigits(6) };
+  const base = hargaBase(p, freq, bayar, pn), billing = freq === 'sesi' ? 'sesi' : 'paket';
+  const m = { ...old, id: mid, nama: f.nama, kelasSekolah: f.kelasSekolah, sekolah: f.sekolah, alamat: f.alamat, wa: f.wa, tglMasuk: f.tglMasuk, status: f.status, catatan: f.catatan, prog: f.prog, level: f.level, raporMode: f.raporMode || 'bulan', freq, bayar, billing, gratis: free, hargaKhusus: free ? 0 : +f.hargaKhusus || 0, harga: free ? 0 : +f.hargaKhusus || base, kuota: kuotaPaket(freq, bayar, pn), paketN: bayar === 'paket' ? pn : '', kuotaAwal: +f.kuotaAwal || 0, cuti: pr.cuti, khusus: pr.khusus, kode: old.kode || randDigits(6) };
   if (billing === 'paket') m.paketMulai = f.paketMulai || (old.billing !== 'paket' ? (isNew || !old.billing ? f.tglMasuk : todayStr()) : old.paketMulai) || f.tglMasuk;
   if (m.status !== 'Aktif' && old.status !== m.status) m.tglKeluar = todayStr();
   const items = [{ k: 'murid', id: mid, d: m }], aktif = m.status === 'Aktif', t = todayStr();
@@ -2351,7 +2374,7 @@ function formGuru(id) {
     <div class="field"><label>Foto ${g.foto ? '<span class="xs muted">(sudah ada)</span>' : ''}</label><input class="input" type="file" name="fFoto" accept="image/*"></div>
     <div class="field"><label>KTP ${g.ktp ? '<span class="xs muted">(sudah ada)</span>' : ''}</label><input class="input" type="file" name="fKtp" accept="image/*,application/pdf"></div>
     <div class="field"><label>CV ${g.cv ? '<span class="xs muted">(sudah ada)</span>' : ''}</label><input class="input" type="file" name="fCv" accept="image/*,application/pdf"></div>
-    <details class="field"><summary class="small b" style="cursor:pointer;color:var(--ink-2)">Fee khusus per sesi (opsional)</summary><div class="col" style="gap:6px;margin-top:6px">${progList().map(p => `<div class="row" style="gap:6px;flex-wrap:nowrap"><span class="xs" style="min-width:110px">${esc(p.nama)}</span><input class="input" type="number" step="1000" name="fee_${p.id}" placeholder="${p.feeGuru}" value="${esc((g.fee || {})[p.id] || '')}"></div>`).join('')}</div><span class="hint">Kosongkan untuk memakai fee standar program.</span></details>
+    <details class="field"><summary class="small b" style="cursor:pointer;color:var(--ink-2)">Fee khusus per sesi (opsional)</summary><div class="col" style="gap:6px;margin-top:6px">${progList().map(p => `<div class="row" style="gap:6px;flex-wrap:nowrap"><span class="xs" style="min-width:110px">${esc(p.nama)}</span><input class="input" type="number" step="0.01" name="fee_${p.id}" placeholder="${p.feeGuru}" value="${esc((g.fee || {})[p.id] || '')}"></div>`).join('')}</div><span class="hint">Kosongkan untuk memakai fee standar program.</span></details>
     <div class="full note small">🔒 KTP & CV tersimpan di database Supabase dan hanya bisa dibuka admin (laoshi lain & orang tua tidak bisa melihat).</div>
     ${area('Catatan', 'catatan', g.catatan)}
   </form>`, `<button class="btn ghost" onclick="closeModal()">Batal</button><button class="btn" onclick="$('#fG').requestSubmit()">${ic('ok')} Simpan</button>`, 'wide');
@@ -2440,7 +2463,9 @@ function formKelas(id, draft) {
       : `<div class="field full"><label>Hari & jam *</label>${slotsEditor('slotsK', k.jadwal)}</div>`}
     <div class="field full ${online ? '' : 'hidden'}" id="kLink"><label>Link Zoom</label><input class="input" type="url" name="link" value="${esc(k.link || '')}" placeholder="https://zoom.us/j/…"></div>
     ${fld('Nama kelas (opsional)', 'nama', k.nama || '', '', false, 'text', 'placeholder="kosong = otomatis, mis. Grup Sabtu 08:30"')}
-    ${fld('Fee laoshi per sesi (opsional)', 'fee', k.fee || '', '', false, 'number', `step="1000" min="0" placeholder="${fx ? 'otomatis: fee per jam × lama blok' : 'otomatis dari program murid'}"`)}
+    <div class="field"><label>Fee laoshi</label><select class="input" name="feeTipe" onchange="$('#kFeeS').classList.toggle('hidden',this.value!=='sesi');$('#kFeeJ').classList.toggle('hidden',this.value!=='jam')">${[['', 'Otomatis (dari program / tarif laoshi)'], ['sesi', 'Per sesi (tetap, tidak tergantung kehadiran)'], ['jam', 'Per jam (sesuai kehadiran murid)']].map(([v, t]) => `<option value="${v}" ${(k.feeTipe || (+k.fee ? 'sesi' : '')) === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div class="field ${(k.feeTipe || (+k.fee ? 'sesi' : '')) === 'sesi' ? '' : 'hidden'}" id="kFeeS"><label>Fee per sesi</label><input class="input" type="number" name="fee" step="0.01" min="0" value="${esc(+k.fee || '')}" placeholder="mis. 225000"></div>
+    <div class="field ${k.feeTipe === 'jam' ? '' : 'hidden'}" id="kFeeJ"><label>Fee per jam</label><input class="input" type="number" name="feeJam" step="0.01" min="0" value="${esc(+k.feeJam || '')}" placeholder="mis. 150000"><span class="hint">Jam dihitung dari murid yang hadir: A 08:00–09:30 + B 08:30–10:00 = 2 jam · hanya A = 1,5 jam</span></div>
     ${fld('Mulai tanggal', 'mulai', k.mulai || todayStr(), '', true, 'date')}
     ${id ? fld('Perubahan jadwal/laoshi berlaku mulai', 'berlaku', todayStr(), '', false, 'date') : ''}
     <div class="field full"><label>Libur kelas (opsional) <span class="xs muted">· mis. kelas tidak jalan selama Desember</span></label><div id="kLibur" class="col" style="gap:6px">${(k.libur || []).map(liburRow).join('')}</div><button type="button" class="btn xs ghost" style="margin-top:6px" onclick="$('#kLibur').insertAdjacentHTML('beforeend',liburRow({}))">${ic('plus')} Tambah libur kelas</button></div>
@@ -2504,7 +2529,9 @@ async function saveKelas(e, id) {
   const kap = +f.kapasitas || 1;
   if (!fx && muridIds.length > kap) return toast(`Murid (${muridIds.length}) melebihi kapasitas (${kap})`, true);
   const old = id ? G('kelas', id) : null, online = /online|zoom/i.test(f.mode);
-  const neu = { ...(old || {}), id: id || uid('K'), nama: String(f.nama || '').trim() || autoNamaKelas(slots, f.mode) + (fx ? ' (blok)' : ''), prog: old && old.prog ? old.prog : '', guruId: f.guruId, durasi: fx ? Math.max(...slots.map(x => hmToMin(x.s) - hmToMin(x.j))) : dur, kapasitas: kap, jadwal: slots, mode: f.mode, lokasi: online ? '' : 'Center Huatong', link: online ? (f.link || '') : '', fee: +f.fee || 0, mulai: old ? old.mulai : f.mulai, muridIds, libur: readLibur(), aktif: true };
+  if (f.feeTipe === 'jam' && !(+f.feeJam)) return toast('Isi fee laoshi per jam', true);
+  if (f.feeTipe === 'sesi' && !(+f.fee)) return toast('Isi fee laoshi per sesi', true);
+  const neu = { ...(old || {}), id: id || uid('K'), nama: String(f.nama || '').trim() || autoNamaKelas(slots, f.mode) + (fx ? ' (blok)' : ''), prog: old && old.prog ? old.prog : '', guruId: f.guruId, durasi: fx ? Math.max(...slots.map(x => hmToMin(x.s) - hmToMin(x.j))) : dur, kapasitas: kap, jadwal: slots, mode: f.mode, lokasi: online ? '' : 'Center Huatong', link: online ? (f.link || '') : '', feeTipe: f.feeTipe || '', fee: f.feeTipe === 'sesi' ? +f.fee || 0 : 0, feeJam: f.feeTipe === 'jam' ? +f.feeJam || 0 : 0, mulai: old ? old.mulai : f.mulai, muridIds, libur: readLibur(), aktif: true };
   if (fx) { neu.fleks = true; neu.slotM = slotM; } else { delete neu.fleks; delete neu.slotM; }
   if (old && f.mulai !== old.mulai && old.mulai > todayStr()) neu.mulai = f.mulai;
   if (await save(kelasChangeItems(old, neu, f.berlaku), 'Kelas disimpan ✓')) { closeModal(); rerender(); }
@@ -2685,7 +2712,7 @@ function trialToMurid(id) {
 /* =========================================================
    LAPORAN KEUANGAN (arus kas, tagihan, pemasukan lain, pengeluaran, gaji)
    ========================================================= */
-PAGES.keuangan = () => `<div class="row">${tabsHTML('keu', [['ringkas', 'Ringkasan arus kas'], ['bulanan', 'Laba per bulan'], ['tagihan', 'Tagihan les'], ['lain', 'Pemasukan lain'], ['keluar', 'Pengeluaran'], ['gaji', 'Gaji laoshi']], 'ringkas')}</div><div id="tb-keu" class="tab-body">${TABFN.keu(S.tab.keu)}</div>`;
+PAGES.keuangan = () => `<div class="row">${tabsHTML('keu', [['ringkas', 'Arus kas (uang masuk)'], ['bulanan', 'Omset & laba per bulan'], ['tagihan', 'Tagihan les'], ['lain', 'Pemasukan lain'], ['keluar', 'Pengeluaran'], ['gaji', 'Gaji laoshi']], 'ringkas')}</div><div id="tb-keu" class="tab-body">${TABFN.keu(S.tab.keu)}</div>`;
 TABFN.keu = k => ({ ringkas: keuRingkas, bulanan: keuBulanan, tagihan: keuTagihan, lain: () => keuKas('masuk'), keluar: () => keuKas('keluar'), gaji: keuGaji })[k]();
 const KAT_MASUK = ['Pendaftaran', 'Penjualan buku', 'Event / workshop', 'Lainnya'];
 const KAT_KELUAR = ['Reimburse', 'Operasional', 'Sewa tempat', 'Marketing', 'Gaji laoshi', 'Lainnya'];
@@ -2772,14 +2799,15 @@ function genList(ym) {
       const start = [m.tglMasuk, m.paketMulai].filter(Boolean).sort().pop() || todayStr();
       const due = first ? start : dueNext(m);
       let n = invs.length + 1; while (G('inv', `INV-PK-${m.id}-${n}`)) n++;
-      const mm = muridAt(m, due), kuota = kuotaPaket(mm.freq || '4', mm.bayar) || +mm.kuota, free = !(+mm.harga);
-      out.push({ id: `INV-PK-${m.id}-${n}`, d: { muridId: m.id, jenis: 'paket', kuota, freq: mm.freq, bayar: mm.bayar, prog: mm.prog, judul: `${progOf(mm.prog).nama} · ${paketNama(mm)} (${kuota} pertemuan)${free ? ' · GRATIS' : ''}`, harga: +mm.harga || 0, nominal: +mm.harga || 0, tgl: todayStr(), jatuhTempo: due, status: free ? 'lunas' : 'belum', ...(free ? { tglBayar: due, metode: mm.gratisKet || 'Gratis (promo)' } : {}), ...(mm.khususKet ? { catatan: mm.khususKet } : {}) }, info: (free ? '🎁 Gratis — otomatis lunas · ' : mm !== m ? '📅 Periode khusus · ' : '') + (first ? `Tagihan pertama · jatuh tempo ${fmtDate(due)} (tanggal masuk)` : `Sisa ${q.sisa} pertemuan · jatuh tempo ${fmtDate(due)}`) });
+      const mm = muridAt(m, due), kuota = kuotaPaket(mm.freq || '4', mm.bayar, mm.paketN) || +mm.kuota, free = !(+mm.harga);
+      out.push({ id: `INV-PK-${m.id}-${n}`, d: { muridId: m.id, jenis: 'paket', kuota, freq: mm.freq, bayar: mm.bayar, paketN: mm.bayar === 'paket' ? +mm.paketN || kuota : '', prog: mm.prog, judul: `${progOf(mm.prog).nama} · ${paketNama(mm)}${mm.bayar === 'paket' ? '' : ` (${kuota} pertemuan)`}${free ? ' · GRATIS' : ''}`, harga: +mm.harga || 0, nominal: +mm.harga || 0, tgl: todayStr(), jatuhTempo: due, status: free ? 'lunas' : 'belum', ...(free ? { tglBayar: due, metode: mm.gratisKet || 'Gratis (promo)' } : {}), ...(mm.khususKet ? { catatan: mm.khususKet } : {}) }, info: (free ? '🎁 Gratis — otomatis lunas · ' : mm !== m ? '📅 Periode khusus · ' : '') + (first ? `Tagihan pertama · jatuh tempo ${fmtDate(due)} (tanggal masuk)` : `Sisa ${q.sisa} pertemuan · jatuh tempo ${fmtDate(due)}`) });
     } else if (m.billing === 'sesi') {
       if ((m.tglMasuk || '').slice(0, 7) > ym) return;
-      const att = absmOf(m.id).filter(a => (a.tgl || '').startsWith(ym) && cs.includes(a.status)), qty = att.length; if (!qty) return;
+      const att = absmOf(m.id).filter(a => (a.tgl || '').startsWith(ym) && cs.includes(a.status)).sort(byStr(a => a.tgl)), qty = att.length; if (!qty) return;
+      const rincian = att.map(a => ({ tgl: a.tgl, status: a.status, harga: +muridAt(m, a.tgl).harga || 0 }));
       const id = `INV-${ym.replace('-', '')}-${m.id}`, ex = G('inv', id), nominal = sum(att, a => +muridAt(m, a.tgl).harga || 0), beda = nominal !== qty * m.harga;
-      if (ex && (ex.status !== 'belum' || (ex.qty === qty && ex.nominal === nominal))) return;
-      out.push({ id, d: { ...(ex || {}), muridId: m.id, jenis: 'sesi', periode: ym, qty, harga: +m.harga, nominal, tgl: todayStr(), jatuhTempo: (ex && ex.jatuhTempo) || addDays(todayStr(), 7), status: nominal ? 'belum' : 'lunas', ...(nominal ? {} : { tglBayar: todayStr(), metode: 'Gratis (promo)' }) }, info: `${fmtMonth(ym)}: ${qty} sesi${beda ? ' (ada periode khusus)' : ' × ' + rp(m.harga)}${ex ? ' (diperbarui)' : ''}` });
+      if (ex && (ex.status !== 'belum' || (ex.qty === qty && ex.nominal === nominal && ex.rincian))) return;
+      out.push({ id, d: { ...(ex || {}), muridId: m.id, jenis: 'sesi', periode: ym, qty, harga: +m.harga, nominal, rincian, prog: m.prog, tgl: todayStr(), jatuhTempo: (ex && ex.jatuhTempo) || addDays(todayStr(), 7), status: nominal ? 'belum' : 'lunas', ...(nominal ? {} : { tglBayar: todayStr(), metode: 'Gratis (promo)' }) }, info: `${fmtMonth(ym)}: ${qty} sesi${beda ? ' (ada periode khusus)' : ' × ' + rp(m.harga)}${ex ? ' (diperbarui)' : ''}` });
     } else if (m.billing === 'bulanan') {
       if ((m.tglMasuk || '').slice(0, 7) > ym) return;
       const id = `INV-${ym.replace('-', '')}-${m.id}`; if (G('inv', id)) return;
@@ -2810,7 +2838,7 @@ function formInv(id) {
     ${sel('Jenis', 'jenis', [['lain', 'Lainnya (buku, event, dll.)'], ['paket', 'Paket pertemuan (menambah kuota)']], i.jenis === 'bulanan' ? 'lain' : i.jenis)}
     ${fld('Judul / keterangan', 'judul', i.judul, '', false, 'text', 'placeholder="contoh: Buku HSK 1"')}
     ${fld('Kuota (paket)', 'kuota', i.kuota || 12, '', false, 'number')}
-    ${fld('Nominal *', 'nominal', i.nominal, '', true, 'number', 'min="0" step="1000"')}${fld('Diskon', 'diskon', i.diskon || 0, '', false, 'number', 'min="0" step="1000"')}
+    ${fld('Nominal *', 'nominal', i.nominal, '', true, 'number', 'min="0" step="0.01"')}${fld('Diskon', 'diskon', i.diskon || 0, '', false, 'number', 'min="0" step="0.01"')}
     ${fld('Tanggal', 'tgl', i.tgl, '', true, 'date')}${fld('Jatuh tempo', 'jatuhTempo', i.jatuhTempo, '', true, 'date')}
     ${area('Catatan di invoice', 'catatan', i.catatan)}
   </form>`, `<button class="btn ghost" onclick="closeModal()">Batal</button><button class="btn" onclick="$('#fI').requestSubmit()">${ic('ok')} Simpan</button>`);
@@ -2862,7 +2890,7 @@ function formKas(tipe, id) {
   const c = id ? G('kas', id) : { tgl: todayStr(), kategori: tipe === 'masuk' ? 'Pendaftaran' : 'Reimburse', oleh: 'Admin' };
   modal(tipe === 'masuk' ? 'Pemasukan tambahan' : 'Pengeluaran / reimburse', `<form id="fC" class="form-grid" onsubmit="saveKas(event,'${tipe}','${id || ''}')">
     ${fld(tipe === 'masuk' ? 'Keterangan *' : 'Nama item *', 'item', c.item, 'full', true)}
-    ${fld('Tanggal transaksi *', 'tgl', c.tgl, '', true, 'date')}${fld('Nominal *', 'nominal', c.nominal, '', true, 'number', 'min="0" step="500"')}
+    ${fld('Tanggal transaksi *', 'tgl', c.tgl, '', true, 'date')}${fld('Nominal *', 'nominal', c.nominal, '', true, 'number', 'min="0" step="0.01"')}
     ${sel('Kategori', 'kategori', (tipe === 'masuk' ? KAT_MASUK : KAT_KELUAR).filter(k => k !== 'Gaji laoshi'), c.kategori)}
     ${tipe === 'keluar' ? `<div class="field"><label>Diajukan oleh</label><input class="input" name="oleh" list="dlOleh" value="${esc(c.oleh || '')}"><datalist id="dlOleh"><option value="Admin">${L('guru').map(g => `<option value="${esc(g.nama)}">`).join('')}</datalist></div>` : ''}
     <div class="field full"><label>Upload bukti / nota ${c.bukti ? '<span class="xs muted">(sudah ada — pilih file untuk mengganti)</span>' : ''}</label><input class="input" type="file" name="fBukti" accept="image/*,application/pdf"></div>
@@ -2892,7 +2920,7 @@ function slipAdmin(gid, ym) {
   const rec = G('gaji', `${gid}|${ym}`) || {}, paid = rec.status === 'dibayar';
   modal('Slip gaji', `${slipHTML(gid, ym)}${paid ? '' : `<div class="card" style="margin-top:12px;box-shadow:none"><h3 style="font-size:16px">Tambahan / potongan</h3>
       ${[...(rec.tambahan || []).map((x, i) => ['tambahan', i, x]), ...(rec.potongan || []).map((x, i) => ['potongan', i, x])].map(([t, i, x]) => `<div class="li"><div class="meta"><b>${t === 'tambahan' ? '+' : '−'} ${esc(x.ket)}</b></div><b class="num">${rp(x.nom)}</b><button class="icon-btn danger" onclick="adjGaji('${gid}','${ym}','${t}',${i})">${ic('x')}</button></div>`).join('')}
-      <form class="row" style="margin-top:8px" onsubmit="event.preventDefault();adjGaji('${gid}','${ym}',this.t.value,-1,this.ket.value,+this.nom.value)"><select class="input" name="t" style="max-width:130px"><option value="tambahan">Tambahan</option><option value="potongan">Potongan</option></select><input class="input" name="ket" placeholder="Keterangan (bonus, transport, kasbon…)" style="flex:1;min-width:160px" required><input class="input" name="nom" type="number" step="1000" placeholder="Nominal" style="max-width:130px" required><button class="btn sm">${ic('plus')}</button></form></div>`}`,
+      <form class="row" style="margin-top:8px" onsubmit="event.preventDefault();adjGaji('${gid}','${ym}',this.t.value,-1,this.ket.value,+this.nom.value)"><select class="input" name="t" style="max-width:130px"><option value="tambahan">Tambahan</option><option value="potongan">Potongan</option></select><input class="input" name="ket" placeholder="Keterangan (bonus, transport, kasbon…)" style="flex:1;min-width:160px" required><input class="input" name="nom" type="number" step="0.01" placeholder="Nominal" style="max-width:130px" required><button class="btn sm">${ic('plus')}</button></form></div>`}`,
     `${paid ? `<button class="btn ghost" onclick="batalBayar('${gid}','${ym}')">Batalkan status dibayar</button>` : `<button class="btn green" onclick="bayarGaji('${gid}','${ym}')">${ic('ok')} Tandai dibayar</button>`}<button class="btn ghost" onclick="printHtml(slipHTML('${gid}','${ym}'),'Slip gaji')">${ic('print')} Cetak</button><button class="btn wa" onclick="slipWa('${gid}','${ym}')">${ic('wa')} Kirim WA</button>`, 'wide');
 }
 async function adjGaji(gid, ym, t, idx, ket, nom) {
@@ -3192,7 +3220,7 @@ PAGES.pengaturan = () => {
     ${fld('Absen murid dibuka (menit sebelum kelas)', 'bukaAbsen', st.bukaAbsen ?? 10, '', false, 'number', 'min="0" max="120"')}
     ${fld('Tagihan berikutnya dibuat saat sisa pertemuan ≤', 'paketWarn', st.paketWarn ?? 2, '', false, 'number', 'min="0"')}
     <div class="full note small">📅 Jatuh tempo tiap murid otomatis: tagihan pertama = tanggal masuk; berikutnya = tanggal pertemuan pertama setelah kuota paket habis (mengikuti absensi, izin & libur).</div>
-    ${fld('Fee laoshi per trial class', 'feeTrial', st.feeTrial ?? 0, '', false, 'number', 'step="1000"')}
+    ${fld('Fee laoshi per trial class', 'feeTrial', st.feeTrial ?? 0, '', false, 'number', 'step="0.01"')}
     ${chk('Kelas otomatis libur di tanggal merah nasional & libur lembaga', 'liburOtomatis', st.liburOtomatis !== false)}
     ${chk('Murid “Alpa” (tidak hadir tanpa kabar) tetap memotong kuota', 'alpaPotong', st.alpaPotong !== false)}
     ${chk('Report card dari laoshi dicek admin dulu sebelum terbit (status “Menunggu review”)', 'raporReview', st.raporReview !== false)}
@@ -3200,8 +3228,9 @@ PAGES.pengaturan = () => {
     <input type="hidden" name="__bool" value="liburOtomatis,alpaPotong,modeUji,raporReview">
     <div class="full"><button class="btn">${ic('ok')} Simpan</button></div></form></div>
   <div class="card"><div class="card-head"><h3>Program & harga</h3><div class="spacer"></div><button class="btn sm ghost" onclick="showPricelist()">${ic('eye')} Daftar harga</button><button class="btn sm" onclick="formProg()">${ic('plus')} Program</button></div>
-    <div class="table-wrap"><table class="t"><thead><tr><th>Program</th><th>Tipe</th><th class="r">4x / bulan</th><th class="r">Fee laoshi/sesi</th><th></th></tr></thead><tbody>
-    ${JENIS.concat(['']).map(j => progList().filter(p => (p.jenis || '') === j).map(p => `<tr><td><span class="lg-dot"><i style="background:${p.warna}"></i><b>${esc(p.nama)}</b></span><div class="xs muted">${esc(p.jenis || 'lama')} · ${esc(p.mode)} · ${p.durasi} mnt</div></td><td>${p.tipe}${p.tipe === 'grup' ? ' · ' + (p.kapasitas || '-') + ' org' : ''}</td><td class="r num">${hargaProg(p, '4', 'bulan') ? rp(hargaProg(p, '4', 'bulan')) : '<span class="xs" style="color:var(--red)">belum diisi</span>'}</td><td class="r num">${rp(p.feeGuru)}</td><td class="r"><button class="icon-btn" onclick="formProg('${p.id}')">${ic('edit')}</button></td></tr>`).join('')).join('')}</tbody></table></div>
+    ${progFilterBar()}
+    <div class="table-wrap"><table class="t" id="progTbl"><thead><tr><th>Program</th><th>Kategori</th><th>Tipe</th><th class="r">4x / bulan</th><th class="r">Fee laoshi/sesi</th><th></th></tr></thead><tbody>
+    ${JENIS.concat(['']).map(j => progList().filter(p => (p.jenis || '') === j && (!S.f.progKat || katOf(p) === S.f.progKat)).map(p => `<tr data-p="${p.id}" style="${progSearch(p, S.f.progQ) ? '' : 'display:none'}"><td><span class="lg-dot"><i style="background:${p.warna}"></i><b>${esc(p.nama)}</b></span><div class="xs muted">${esc(p.jenis || 'lama')} · ${esc(p.mode)} · ${p.durasi} mnt</div></td><td><span class="badge b-gray">${katInfo(katOf(p))[1]} ${esc(katOf(p))}</span></td><td>${p.tipe}${p.tipe === 'grup' ? ' · ' + (p.kapasitas || '-') + ' org' : ''}</td><td class="r num">${hargaProg(p, '4', 'bulan') ? rp(hargaProg(p, '4', 'bulan')) : '<span class="xs" style="color:var(--red)">belum diisi</span>'}</td><td class="r num">${rp(p.feeGuru)}</td><td class="r"><button class="icon-btn" onclick="formProg('${p.id}')">${ic('edit')}</button></td></tr>`).join('')).join('')}</tbody></table></div>
     <p class="legend" style="margin-top:6px">Harga mengikuti pricelist Huatong (online, onsite, TOCFL). Biaya murid otomatis dari program + 4x/8x/12x + per bulan / paket 3 bulan.</p></div>
   <div class="card"><h3>Tanggal merah</h3>
     <p class="small muted" style="margin-bottom:8px">Libur nasional 2026–2027 (SKB 3 Menteri) sudah otomatis. Tambahkan libur khusus Huatong di sini:</p>
@@ -3236,31 +3265,33 @@ function formProg(id) {
   modal(id ? 'Edit program' : 'Program baru', `<form id="fP" class="form-grid" onsubmit="saveProg(event,'${id || ''}')">
     ${sel('Jenis kelas', 'jenis', JENIS, p.jenis || 'Online')}${fld('Program (Private / Group / TOCFL Private / HSK Group…)', 'kelas', p.kelas || p.nama, '', true)}
     ${fld('Nama lengkap program *', 'nama', p.nama, 'full', true, 'text', 'placeholder="contoh: Onsite Private 90′"')}
-    ${fld('Label di report card (Class Program)', 'label', p.label, 'full', false, 'text', 'placeholder="contoh: Group Class (Onsite)"')}
+    ${fld('Label di report card (Class Program)', 'label', p.label, '', false, 'text', 'placeholder="contoh: Group Class (Onsite)"')}
+    <div class="field"><label>Kategori (pricelist homepage)</label><input class="input" name="kategori" list="dlKat" value="${esc(katOf(p))}" placeholder="Les Mandarin / HSK / TOCFL"><datalist id="dlKat">${[...new Set(KAT_DEF.map(x => x[0]).concat(progList(true).map(katOf)))].map(k => `<option value="${esc(k)}">`).join('')}</datalist><span class="hint">Program dikelompokkan per kategori; tiap kategori punya link pricelist sendiri.</span></div>
     ${sel('Tipe', 'tipe', [['privat', 'Privat (1 murid)'], ['grup', 'Grup (ada slot)']], p.tipe)}${sel('Mode', 'mode', ['Home Visit', 'Online (Zoom)', 'Di Center'], p.mode)}
     ${fld('Durasi (menit)', 'durasi', p.durasi, '', true, 'number')}${fld('Kapasitas grup (orang)', 'kapasitas', p.kapasitas || 1, '', false, 'number')}
-    ${fld('Fee laoshi per sesi', 'feeGuru', p.feeGuru, '', true, 'number', 'step="1000"')}${fld('Warna di kalender', 'warna', p.warna, '', false, 'color')}
+    ${fld('Fee laoshi per sesi', 'feeGuru', p.feeGuru, '', true, 'number', 'step="0.01"')}${fld('Warna di kalender', 'warna', p.warna, '', false, 'color')}
     <div class="sec">Harga (pricelist)</div>
     <div class="full pgrid"><span class="h"></span><span class="h">Per bulan</span><span class="h">Paket 3 bulan</span>
-      ${['4', '8', '12'].map(f => `<b class="small">${f}x / bulan</b><input class="input" type="number" step="1000" name="h${f}b" value="${esc((h[f] || {}).b || '')}"><input class="input" type="number" step="1000" name="h${f}p" value="${esc((h[f] || {}).p3 || '')}">`).join('')}</div>
-    ${fld('Harga per sesi (kosongkan bila tidak ada)', 'hargaSesi', p.hargaSesi || '', '', false, 'number', 'step="1000"')}${fld('Urutan', 'urut', p.urut, '', false, 'number')}
+      ${['4', '8', '12'].map(f => `<b class="small">${f}x / bulan</b><input class="input" type="number" step="0.01" name="h${f}b" value="${esc((h[f] || {}).b || '')}"><input class="input" type="number" step="0.01" name="h${f}p" value="${esc((h[f] || {}).p3 || '')}">`).join('')}</div>
+    ${fld('Harga per sesi (kosongkan bila tidak ada)', 'hargaSesi', p.hargaSesi || '', '', false, 'number', 'step="0.01"')}${fld('Urutan', 'urut', p.urut, '', false, 'number')}
     ${id ? chk('Arsipkan (tidak muncul di pilihan program baru)', 'arsip', !!p.arsip) : ''}
   </form>`, `<button class="btn ghost" onclick="closeModal()">Batal</button><button class="btn" onclick="$('#fP').requestSubmit()">${ic('ok')} Simpan</button>`, 'wide');
 }
 async function saveProg(e, id) {
   e.preventDefault(); const f = formData(e.target), pid = id || nextId('prog', 'P', 1);
   const harga = {}; ['4', '8', '12'].forEach(x => { const b = +f['h' + x + 'b'] || 0, p3 = +f['h' + x + 'p'] || 0; if (b || p3) harga[x] = { b, p3 }; });
-  const p = { ...(G('prog', pid) || {}), id: pid, jenis: f.jenis, kelas: f.kelas, nama: f.nama, label: f.label, tipe: f.tipe, mode: f.mode, durasi: +f.durasi || 60, kapasitas: +f.kapasitas || 1, feeGuru: +f.feeGuru || 0, warna: f.warna, harga, hargaSesi: +f.hargaSesi || 0, urut: +f.urut || 99, arsip: !!f.arsip };
+  const p = { ...(G('prog', pid) || {}), id: pid, jenis: f.jenis, kelas: f.kelas, nama: f.nama, label: f.label, tipe: f.tipe, mode: f.mode, durasi: +f.durasi || 60, kapasitas: +f.kapasitas || 1, feeGuru: +f.feeGuru || 0, warna: f.warna, harga, hargaSesi: +f.hargaSesi || 0, urut: +f.urut || 99, arsip: !!f.arsip, kategori: String(f.kategori || '').trim() || katOf({ nama: f.nama, kelas: f.kelas }) };
   if (await put('prog', p, 'Program disimpan ✓')) { closeModal(); rerender(); }
 }
 function pricelistHTML() {
   const k = x => x >= 1e6 ? (x / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' JT' : Math.round(x / 1000) + 'k';
-  return JENIS.map(j => { const ps = progList().filter(p => p.jenis === j); if (!ps.length) return ''; return `<div class="pl-h">${esc(j === 'Online' ? 'Kelas Online (Zoom)' : j === 'Onsite' ? 'Kelas Onsite (tatap muka)' : j)}</div><table class="pl"><thead><tr><th>Program</th><th>Per sesi</th><th>4x / bulan</th><th>8x / bulan</th><th>12x / bulan</th></tr></thead><tbody>
+  const kat = S.f.plKat || '';
+  return JENIS.map(j => { const ps = progList().filter(p => p.jenis === j && (!kat || katOf(p) === kat)); if (!ps.length) return ''; return `<div class="pl-h">${esc(j === 'Online' ? 'Kelas Online (Zoom)' : j === 'Onsite' ? 'Kelas Onsite (tatap muka)' : j)}${kat ? ' · ' + esc(kat) : ''}</div><table class="pl"><thead><tr><th>Program</th><th>Per sesi</th><th>4x / bulan</th><th>8x / bulan</th><th>12x / bulan</th></tr></thead><tbody>
     ${ps.map(p => `<tr><td>${esc(p.nama)}<div class="xs muted" style="font-weight:600">${p.durasi} menit${p.tipe === 'grup' ? ' · maks ' + p.kapasitas + ' org' : ''}</div></td><td>${+p.hargaSesi ? k(p.hargaSesi) : '-'}</td>${['4', '8', '12'].map(f => `<td>${hargaProg(p, f, 'bulan') ? k(hargaProg(p, f, 'bulan')) : '-'}</td>`).join('')}</tr>
       <tr class="p3"><td style="font-weight:800">Paket 3 bulan</td><td>-</td>${['4', '8', '12'].map(f => `<td>${hargaProg(p, f, '3bulan') ? k(hargaProg(p, f, '3bulan')) : '-'}</td>`).join('')}</tr>`).join('')}</tbody></table>`; }).join('') || '<div class="empty">Belum ada program</div>';
 }
 function showPricelist() {
-  modal('Daftar harga', `<div class="doc"><div class="doc-h"><img src="${LOGO}" alt=""><div><h2>Daftar Harga</h2><div class="small muted">${esc(SET().namaLembaga || 'Huatong')} · tidak ada uang pendaftaran</div></div></div>${pricelistHTML()}</div>`, `<button class="btn ghost" onclick="printHtml('<div class=doc>'+pricelistHTML()+'</div>','Daftar harga')">${ic('print')} Cetak</button>`, 'wide');
+  modal('Daftar harga', `<div class="chips" style="margin-bottom:10px">${[''].concat(katList(progList())).map(k => `<button type="button" class="chip ${(S.f.plKat || '') === k ? 'on' : ''}" onclick="S.f.plKat='${esc(k)}';showPricelist()">${k ? katInfo(k)[1] + ' ' + esc(k) : 'Semua'}</button>`).join('')}</div><div class="doc"><div class="doc-h"><img src="${LOGO}" alt=""><div><h2>Daftar Harga${S.f.plKat ? ' ' + esc(S.f.plKat) : ''}</h2><div class="small muted">${esc(SET().namaLembaga || 'Huatong')} · tidak ada uang pendaftaran</div></div></div>${pricelistHTML()}</div>`, `<button class="btn ghost" onclick="printHtml('<div class=doc>'+pricelistHTML()+'</div>','Daftar harga')">${ic('print')} Cetak</button>`, 'wide');
 }
 async function addLibur(e) { e.preventDefault(); const f = formData(e.target); if (await put('libur', { id: f.tgl, nama: f.nama }, 'Libur ditambahkan ✓')) rerender(); }
 async function gantiPass(e) {
@@ -3541,11 +3572,12 @@ function guruQuiz() {
    LABA PER BULAN — paket 3 bulan dibagi rata ke 3 bulan
    ========================================================= */
 function alokasiInv(i) {
+  if (isPaketCustom(i)) { const a = alokasiMeet(i); if (a) return a; }
   const tiga = i.bayar === '3bulan' || (i.jenis === 'paket' && i.freq && +i.kuota === +i.freq * 3);
   const n = tiga ? 3 : 1, start = String(i.jenis === 'paket' || !i.periode ? (i.jatuhTempo || i.tgl || '') : i.periode).slice(0, 7);
   if (!start) return [];
-  const tot = +i.nominal || 0, part = Math.floor(tot / n);
-  return Array.from({ length: n }, (_, k) => ({ ym: addMonths(start, k), nom: k === n - 1 ? tot - part * (n - 1) : part, ke: k + 1, dari: n }));
+  const tot = +i.nominal || 0, part = Math.floor(tot / n * 100) / 100;
+  return Array.from({ length: n }, (_, k) => ({ ym: addMonths(start, k), nom: k === n - 1 ? Math.round((tot - part * (n - 1)) * 100) / 100 : part, ke: k + 1, dari: n }));
 }
 function labaBulan(ym) {
   const pend = []; L('inv').forEach(i => alokasiInv(i).forEach(a => { if (a.ym === ym) pend.push({ i, ...a }); }));
@@ -3561,7 +3593,7 @@ function keuBulanan() {
   const ym = S.f.lbM || thisMonth(), L0 = labaBulan(ym), months = Array.from({ length: 6 }, (_, i) => addMonths(ym, i - 5)).map(labaBulan);
   const byKat = {}; L0.keluarArr.forEach(c => byKat[c.kategori || 'Lainnya'] = (byKat[c.kategori || 'Lainnya'] || 0) + (+c.nominal || 0));
   return `<div class="card"><div class="card-head"><h3>Laba ${fmtMonth(ym)}</h3><div class="spacer"></div><select class="input" style="max-width:190px" onchange="S.f.lbM=this.value;refreshTab('keu')">${monthOptions(ym, 12, 3)}</select><button class="btn sm ghost" onclick="exportLaba('${ym}')">${ic('download')} CSV</button></div>
-    <div class="note small" style="margin-bottom:12px">Perhitungan <b>per bulan</b>: tagihan <b>paket 3 bulan dibagi rata ke 3 bulan</b> (mis. Rp1.300.000 → Rp433.333 per bulan), paket bulanan & per sesi masuk ke bulannya. Gaji laoshi dari absensi bulan tsb. Berbeda dengan tab Arus kas yang mencatat uang masuk/keluar di tanggal bayar.</div>
+    <div class="note small" style="margin-bottom:12px"><b>Omset</b> dihitung per bulan: <b>paket custom (x pertemuan) dibagi sesuai jumlah pertemuan yang berjalan tiap bulan</b> (pertemuan mendatang = jadwal), tagihan <b>paket 3 bulan dibagi rata ke 3 bulan</b> (mis. Rp1.300.000 → Rp433.333 per bulan), paket bulanan & per sesi masuk ke bulannya. Gaji laoshi dari absensi bulan tsb. Berbeda dengan tab Arus kas yang mencatat uang masuk/keluar di tanggal bayar.</div>
     <div class="grid g4"><div class="stat bg-green"><span class="lbl">Pendapatan les</span><span class="val num" style="font-size:22px">${rp(L0.les)}</span><span class="sub">sudah dibayar ${rp(L0.lunas)}</span></div>
       <div class="stat bg-sky"><span class="lbl">Pemasukan lain</span><span class="val num" style="font-size:22px">${rp(L0.lain)}</span></div>
       <div class="stat bg-red"><span class="lbl">Gaji + pengeluaran</span><span class="val num" style="font-size:22px">${rp(L0.gaji + L0.keluar)}</span><span class="sub">gaji ${rp(L0.gaji)} · lain ${rp(L0.keluar)}</span></div>
@@ -3570,7 +3602,7 @@ function keuBulanan() {
     ${months.map(x => `<tr class="${x.ym === ym ? 'hl-row' : ''}" style="cursor:pointer" onclick="S.f.lbM='${x.ym}';refreshTab('keu')"><td><b>${fmtMonth(x.ym)}</b></td><td class="r num">${rp(x.les)}</td><td class="r num">${rp(x.lain)}</td><td class="r num">${rp(x.gaji)}</td><td class="r num">${rp(x.keluar)}</td><td class="r num b" style="color:${x.laba < 0 ? 'var(--red-d)' : 'var(--green-d)'}">${rp(x.laba)}</td></tr>`).join('')}</tbody></table></div></div>
   <div class="grid g2">
     <div class="card"><h3>Pendapatan les ${fmtMonth(ym)}</h3><div class="table-wrap"><table class="t"><thead><tr><th>Murid</th><th>Tagihan</th><th class="r">Porsi bulan ini</th></tr></thead><tbody>
-      ${L0.pend.sort((a, b) => muridNama(a.i.muridId).localeCompare(muridNama(b.i.muridId))).map(x => `<tr><td><b>${esc(muridNama(x.i.muridId))}</b></td><td class="small">${esc(invJudul(x.i))}${x.dari > 1 ? `<div class="xs" style="color:var(--pu-d);font-weight:800">Paket 3 bulan · bulan ke-${x.ke} dari 3 (total ${rp(x.i.nominal)})</div>` : ''}</td><td class="r num">${rp(x.nom)} ${invBadge(x.i)}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">Belum ada tagihan untuk bulan ini</td></tr>'}</tbody>
+      ${L0.pend.sort((a, b) => muridNama(a.i.muridId).localeCompare(muridNama(b.i.muridId))).map(x => `<tr><td><b>${esc(muridNama(x.i.muridId))}</b></td><td class="small">${esc(invJudul(x.i))}${x.pertemuan ? `<div class="xs" style="color:var(--pu-d);font-weight:800">${x.pertemuan} dari ${x.kuota} pertemuan di bulan ini (total ${rp(x.i.nominal)})</div>` : x.dari > 1 ? `<div class="xs" style="color:var(--pu-d);font-weight:800">Paket 3 bulan · bulan ke-${x.ke} dari 3 (total ${rp(x.i.nominal)})</div>` : ''}</td><td class="r num">${rp(x.nom)} ${invBadge(x.i)}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">Belum ada tagihan untuk bulan ini</td></tr>'}</tbody>
       <tfoot><tr><td colspan="2">Total pendapatan les</td><td class="r num">${rp(L0.les)}</td></tr></tfoot></table></div></div>
     <div class="card"><h3>Biaya ${fmtMonth(ym)}</h3><table class="t"><tbody>
       ${L0.gajiRows.map(x => `<tr><td>Gaji ${esc(x.g.nama)}<div class="xs muted">${x.sesi} sesi${x.dibayar ? ' · dibayar' : ' · estimasi'}</div></td><td class="r num">${rp(x.total)}</td></tr>`).join('') || '<tr><td class="muted">Belum ada gaji</td><td></td></tr>'}
@@ -3610,6 +3642,7 @@ async function renderHome() {
   <header class="hm-nav"><a class="hm-brand" href="#top"><img src="${LOGO}" alt=""><span><b>Huatong</b><small>Mandarin Tuition Center</small></span></a>
     <nav class="hm-links"><a href="#program">Program</a><a href="#biaya">Biaya</a>${igs.length || gal.length ? '<a href="#portfolio">Kegiatan</a>' : ''}<a href="#kenapa">Kenapa Huatong</a><a href="#kontak">Kontak</a></nav>
     <div class="hm-portal"><a class="btn sm ghost" href="${roleHref('guru')}">Laoshi</a><a class="btn sm" href="${roleHref('ortu')}">${ic('user')} Portal Ortu</a></div></header>
+  <main id="hmMain" data-page="home">
   <section class="hm-hero" id="top"><div class="hm-hero-t">
       <span class="hm-kick">你好！ Les Mandarin anak & dewasa</span>
       <h1>${esc(st.homeJudul || 'Belajar Mandarin jadi seru, terarah & terpantau')}</h1>
@@ -3618,10 +3651,11 @@ async function renderHome() {
       <div class="hm-tags"><span>YCT</span><span>HSK</span><span>TOCFL</span><span>Conversation</span><span>Materi sekolah</span></div></div>
     <div class="hm-hero-v"><div class="hm-blob"><img src="${LOGO}" alt="${esc(nama)}"></div><span class="hm-st s1">你好</span><span class="hm-st s2">学习</span><span class="hm-st s3">加油!</span><span class="hm-st s4">中文</span></div></section>
   <section class="hm-sec" id="program"><h2 class="hm-h">Pilihan kelas</h2><p class="hm-sub">Pilih cara belajar yang paling cocok — semua kelas dipandu laoshi dan dicatat di portal.</p>
-    <div class="hm-cards">${(jenisList.length ? jenisList : JENIS).map(j => { const inf = JENIS_INFO[j] || ['📘', j.toUpperCase(), '']; const mh = minHarga(j); return `<a class="hm-card" href="#biaya" onclick="homeTab('${esc(j)}')"><div class="hm-band">${inf[1]}</div><div class="hm-ci">${inf[0]}</div><p>${esc(inf[2])}</p><div class="chips">${kelasOf(j).map(k => `<span class="chip">${esc(k)}</span>`).join('')}</div>${hide.includes(j) ? '<div class="hm-from">Hubungi admin untuk info lebih lanjut</div>' : mh ? `<div class="hm-from">mulai <b>${rp(mh)}</b> / bulan</div>` : ''}</a>`; }).join('')}</div></section>
-  <section class="hm-sec hm-alt" id="biaya"><h2 class="hm-h">Biaya les</h2><p class="hm-sub">Per bulan atau paket 3 bulan (lebih hemat). 4x / 8x / 12x pertemuan per bulan.</p>
-    <div class="chips hm-tabs" id="hmTabs">${(jenisList.length ? jenisList : JENIS).map((j, i) => `<button class="chip ${i === 0 ? 'on' : ''}" data-j="${esc(j)}" onclick="homeTab('${esc(j)}')">${(JENIS_INFO[j] || [''])[0]} ${esc(j)}</button>`).join('')}</div>
-    <div id="hmPrice">${homePrice(jenisList[0] || JENIS[0])}</div>
+    <div class="hm-cards">${(jenisList.length ? jenisList : JENIS).map(j => { const inf = JENIS_INFO[j] || ['📘', j.toUpperCase(), '']; const mh = minHarga(j); return `<a class="hm-card" href="#biaya" onclick="homeCariSet('${esc(j)}')"><div class="hm-band">${inf[1]}</div><div class="hm-ci">${inf[0]}</div><p>${esc(inf[2])}</p><div class="chips">${kelasOf(j).map(k => `<span class="chip">${esc(k)}</span>`).join('')}</div>${hide.includes(j) ? '<div class="hm-from">Hubungi admin untuk info lebih lanjut</div>' : mh ? `<div class="hm-from">mulai <b>${rp(mh)}</b> / bulan</div>` : ''}</a>`; }).join('')}</div></section>
+  <section class="hm-sec hm-alt" id="biaya"><h2 class="hm-h">Program & biaya</h2><p class="hm-sub">Pilih program — tiap program punya halaman pricelist sendiri (link bisa dibagikan).</p>
+    <div class="hm-kats">${homeKatCards(progs)}</div>
+    <div class="hm-search">${ic('search')}<input id="hmQ" class="input" placeholder="Cari program… mis. HSK, TOCFL, private, online, 90 menit" oninput="homeCari(this.value)"></div>
+    <div id="hmCari"></div>
     <p class="xs muted" style="text-align:center;margin-top:8px">Harga dapat berubah sewaktu-waktu. Hubungi admin untuk promo & jadwal yang tersedia.</p></section>
   ${igs.length || gal.length ? `<section class="hm-sec" id="portfolio"><h2 class="hm-h">Kegiatan & portfolio</h2><p class="hm-sub">Momen belajar seru bersama murid Huatong${st.ig ? ` — ikuti juga <a href="https://instagram.com/${esc(String(st.ig).replace(/^@/, ''))}" target="_blank" rel="noopener" style="font-weight:800">@${esc(String(st.ig).replace(/^@/, ''))}</a>` : ''}.</p>
     ${gal.length ? `<div class="hm-gal">${gal.map((id, i) => `<button type="button" class="hm-ph" onclick="homeFoto(${i})"><img data-pub="${esc(id)}" alt="Kegiatan Huatong" loading="lazy" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></button>`).join('')}</div>` : ''}
@@ -3634,11 +3668,18 @@ async function renderHome() {
       <a class="hm-pc pu" href="${roleHref('guru')}"><span>👩‍🏫</span><b>Laoshi</b><small>Jadwal mengajar, absensi kamera, report card & slip gaji</small><em>Masuk ${ic('arrow')}</em></a></div>
     <p class="xs" style="text-align:center;margin-top:12px"><a href="${roleHref('admin')}" class="muted">Masuk sebagai admin</a></p></section>
   <section class="hm-band2"><div><h2>Coba trial class dulu 🎈</h2><p>Kenalan dengan laoshi & cara belajarnya sebelum memilih paket.</p></div><a class="btn lg" href="${waLink(trialTxt)}" target="_blank" rel="noopener">${ic('wa')} Chat admin</a></section>
+  </main>
   <footer class="hm-foot" id="kontak"><div class="hm-fb"><img src="${LOGO}" alt=""><div><b>${esc(nama)}</b><div class="small">${esc(st.tagline || '')}</div></div></div>
     <div class="hm-fc">${st.alamat ? `<div>${ic('pin')} ${st.maps ? `<a href="${esc(st.maps)}" target="_blank" rel="noopener">${esc(st.alamat)}</a>` : esc(st.alamat)}</div>` : ''}${wa ? `<div>${ic('wa')} <a href="${waLink('Halo ' + nama + ' 👋')}" target="_blank" rel="noopener">${esc(st.wa)}</a></div>` : ''}${st.ig ? `<div>📷 <a href="https://instagram.com/${esc(String(st.ig).replace(/^@/, ''))}" target="_blank" rel="noopener">@${esc(String(st.ig).replace(/^@/, ''))}</a></div>` : ''}</div>
     <div class="xs muted" style="margin-top:14px">© ${new Date().getFullYear()} ${esc(nama)}${DEMO ? ' · mode demo' : ''}</div></footer>
   </div>`;
-  window.__homeGal = gal;
+  window.__homeGal = gal; window.__homeIgs = igs; window.__homeWaT = waLink;
+  window.__homeHTML = $('#hmMain').innerHTML;
+  homeAfter();
+  if (/^#harga-/.test(location.hash)) homeRoute();
+}
+function homeAfter() {
+  const igs = window.__homeIgs || [];
   $$('img[data-pub]').forEach(async im => { try { const f = await pubFile(im.dataset.pub); im.src = fileUrl(f); } catch (e) { im.closest('.hm-ph').remove(); } });
   if (igs.length) { if (window.instgrm) window.instgrm.Embeds.process(); else { const sc = document.createElement('script'); sc.async = true; sc.src = 'https://www.instagram.com/embed.js'; document.body.appendChild(sc); } }
 }
@@ -3690,13 +3731,16 @@ async function saveHome(e) {
    ========================================================= */
 
 /* ---------- pertemuan custom & harga ---------- */
-const mpFreq = f => f.freq.value === 'c' ? String(Math.max(0, Math.round(+f.freqN.value || 0))) : f.freq.value;
+const mpFreq = f => f.freq.value;
+/** jumlah jadwal per minggu murid (untuk data lama "custom") */
+const slotsPerWeek = mid => sum(L('kelas').filter(k => kelasNow(k) && (k.muridIds || []).includes(mid)), k => k.fleks ? ((k.slotM || {})[mid] || []).length : (k.jadwal || []).length);
 const freqLabel = fq => FREQ[fq] || (fq ? `${fq}x / bulan (custom)` : '-');
 /** harga pricelist; pertemuan custom = perkiraan dari harga 4x/bulan ÷ 4 × jumlah pertemuan */
-function hargaBase(p, fq, by) {
+function hargaBase(p, fq, by, n) {
+  if (by === 'paket' && fq !== 'sesi') { const f = ['4', '8', '12'].includes(String(fq)) ? String(fq) : '4', per = hargaProg(p, f, 'bulan') / +f || +p.hargaSesi || 0; return Math.round(per * (+n || 0)); }
   if (['4', '8', '12', 'sesi'].includes(String(fq))) return hargaProg(p, fq, by);
-  const n = +fq || 0, rate = (hargaProg(p, '4', 'bulan') / 4) || +p.hargaSesi || 0;
-  return Math.round(rate * n * (by === '3bulan' ? 3 : 1) / 1000) * 1000;
+  const nn = +fq || 0, rate = (hargaProg(p, '4', 'bulan') / 4) || +p.hargaSesi || 0;
+  return Math.round(rate * nn * (by === '3bulan' ? 3 : 1) / 1000) * 1000;
 }
 
 /* ---------- periode khusus murid ----------
@@ -3706,21 +3750,28 @@ const PR_JENIS = [['libur', '🏖️ Libur (tidak ikut les)'], ['pindah', '🔁 
 const ymFirst = ym => ym ? ym + '-01' : '';
 const ymLast = ym => ym ? addDays(addMonths(ym, 1) + '-01', -1) : '';
 function prRow(x = {}) {
-  const j = x.jenis || 'libur', bulan = j === 'harga' || j === 'gratis', m = window.__mEdit || {};
+  const j = x.jenis || 'libur', m = window.__mEdit || {};
   const ks = L('kelas').filter(k => kelasNow(k) && !k.demo && !k.privatOf && progOf(k.prog).tipe === 'grup');
   const fqs = ['4', '8', '12'].concat(x.freq && !['4', '8', '12', 'sesi'].includes(String(x.freq)) ? [String(x.freq)] : []);
   return `<div class="pr-row" data-j="${j}"><select class="input" data-p="j" onchange="const r=this.closest('.pr-row');r.outerHTML=prRow({...prReadRow(r),jenis:this.value})">${PR_JENIS.map(([v, t]) => `<option value="${v}" ${v === j ? 'selected' : ''}>${t}</option>`).join('')}</select>
-    <span class="pr-d"><input class="input" type="${bulan ? 'month' : 'date'}" data-p="a" value="${esc(bulan ? String(x.dari || '').slice(0, 7) : x.dari || '')}" title="mulai"><span class="small muted">s/d</span><input class="input" type="${bulan ? 'month' : 'date'}" data-p="b" value="${esc(bulan ? String(x.sampai || '').slice(0, 7) : x.sampai || '')}" title="sampai (kosong = sama)"></span>
+    <span class="pr-d"><input class="input" type="date" data-p="a" value="${esc(x.dari || '')}" title="mulai"><span class="small muted">s/d</span><input class="input" type="date" data-p="b" value="${esc(x.sampai || '')}" title="sampai (kosong = sama)"></span>
     ${j === 'pindah' ? `<select class="input" data-p="k">${ks.map(k => `<option value="${k.id}" ${x.kelasId === k.id ? 'selected' : ''}>${esc(kelasNama(k))} · ${esc(jadwalText(k))}</option>`).join('') || '<option value="">belum ada kelas grup</option>'}</select>` : ''}
-    ${j === 'harga' ? `<select class="input" data-p="prog"><option value="">program sama</option>${progList().filter(q => q.jenis).map(q => `<option value="${q.id}" ${x.prog === q.id ? 'selected' : ''}>${esc(q.nama)}</option>`).join('')}</select>
-      ${m.billing === 'sesi' || m.freq === 'sesi' ? '' : `<select class="input" data-p="f"><option value="">pertemuan sama</option>${fqs.map(f => `<option value="${f}" ${String(x.freq) === f ? 'selected' : ''}>${f}x/bulan</option>`).join('')}</select>`}
-      <input class="input" type="number" data-p="h" min="0" step="1000" value="${esc(x.harga ?? '')}" placeholder="harga (kosong = pricelist)">` : ''}
+    ${j === 'harga' ? `<select class="input" data-p="prog" onchange="prAuto(this)"><option value="">program sama</option>${progList().filter(q => q.jenis).map(q => `<option value="${q.id}" ${x.prog === q.id ? 'selected' : ''}>${esc(q.nama)}</option>`).join('')}</select>
+      ${m.billing === 'sesi' || m.freq === 'sesi' ? '' : `<select class="input" data-p="f" onchange="prAuto(this)"><option value="">pertemuan sama</option>${fqs.map(f => `<option value="${f}" ${String(x.freq) === f ? 'selected' : ''}>${f}x/bulan</option>`).join('')}</select>`}
+      <input class="input" type="number" data-p="h" min="0" step="0.01" value="${esc(x.harga ?? '')}" placeholder="${esc(prAutoText(x))}" title="kosongkan = harga otomatis dari pricelist">` : ''}
     <input class="input pr-k" data-p="ket" value="${esc(x.ket || '')}" placeholder="keterangan"><button type="button" class="icon-btn danger" onclick="this.closest('.pr-row').remove()">${ic('x')}</button></div>`;
 }
+/** harga otomatis periode "program / harga beda" dari pricelist (mengikuti isian form murid) */
+function prAutoText(x) {
+  const f = $('#fM'), m = window.__mEdit || {}, prog = x.prog || (f && f.prog ? f.prog.value : m.prog), fq = x.freq || (f && f.freq ? f.freq.value : m.freq);
+  const by = fq === 'sesi' ? 'bulan' : (f && f.bayar ? f.bayar.value : m.bayar), n = f && f.paketN ? +f.paketN.value : m.paketN, h = prog ? hargaBase(progOf(prog), fq, by, n) : 0;
+  return h ? `otomatis ${rp(h)}${fq === 'sesi' ? '/sesi' : by === 'paket' ? '/paket' : by === '3bulan' ? '/3 bln' : '/bln'}` : 'harga (kosong = pricelist)';
+}
+function prAuto(el) { const r = el.closest('.pr-row'), h = $('[data-p=h]', r); if (h) h.placeholder = prAutoText(prReadRow(r)); }
 function prReadRow(r) {
-  const v = n => { const el = $(`[data-p=${n}]`, r); return el ? el.value : ''; }, j = v('j'), bulan = j === 'harga' || j === 'gratis';
+  const v = n => { const el = $(`[data-p=${n}]`, r); return el ? el.value : ''; }, j = v('j');
   const a = v('a'), b = v('b') || a;
-  const x = { id: r.dataset.id || uid('PR'), jenis: j, dari: bulan ? ymFirst(a) : a, sampai: bulan ? ymLast(b) : b, ket: v('ket').trim() };
+  const x = { id: r.dataset.id || uid('PR'), jenis: j, dari: a, sampai: b, ket: v('ket').trim() };
   if (j === 'pindah') x.kelasId = v('k');
   if (j === 'harga') { x.prog = v('prog'); x.freq = v('f'); x.harga = v('h') === '' ? '' : +v('h'); }
   return x;
@@ -3732,7 +3783,7 @@ function prRead() {
   return { cuti: rows.filter(x => x.jenis === 'libur' || x.jenis === 'pindah'), khusus: rows.filter(x => x.jenis === 'harga' || x.jenis === 'gratis') };
 }
 function prText(x) {
-  const per = x.jenis === 'harga' || x.jenis === 'gratis' ? (x.dari.slice(0, 7) === x.sampai.slice(0, 7) ? fmtMonth(x.dari.slice(0, 7)) : `${fmtMonth(x.dari.slice(0, 7))} – ${fmtMonth(x.sampai.slice(0, 7))}`) : (x.dari === x.sampai ? fmtDate(x.dari) : `${fmtDate(x.dari)} – ${fmtDate(x.sampai)}`);
+  const per = x.dari === x.sampai ? fmtDate(x.dari) : `${fmtDate(x.dari)} – ${fmtDate(x.sampai)}`;
   const what = x.jenis === 'libur' ? 'Libur' : x.jenis === 'pindah' ? `Pindah ke ${kelasNama(G('kelas', x.kelasId))}` : x.jenis === 'gratis' ? 'Gratis' : [x.prog ? progOf(x.prog).nama : '', x.freq ? x.freq + 'x/bulan' : '', x.harga !== '' && x.harga != null ? rp(x.harga) : 'harga pricelist'].filter(Boolean).join(' · ');
   return `<span class="badge ${x.jenis === 'libur' ? 'b-gray' : x.jenis === 'pindah' ? 'b-sky' : x.jenis === 'gratis' ? 'b-green' : 'b-pu'}">${esc(per)}</span> ${esc(what)}${x.ket ? ' <span class="xs muted">· ' + esc(x.ket) + '</span>' : ''}`;
 }
@@ -3752,8 +3803,8 @@ function muridAt(m, ds) {
   const x = khususAt(m, ds); if (!x) return m;
   if (x.jenis === 'gratis') return { ...m, harga: 0, gratisKet: x.ket || 'Gratis (promo)' };
   const prog = x.prog || m.prog, freq = x.freq || m.freq, bayar = freq === 'sesi' ? 'bulan' : m.bayar;
-  const harga = x.harga !== '' && x.harga != null ? +x.harga : (hargaBase(progOf(prog), freq, bayar) || +m.harga);
-  return { ...m, prog, freq, bayar, harga, kuota: kuotaPaket(freq, bayar), khususKet: x.ket || '' };
+  const harga = x.harga !== '' && x.harga != null ? +x.harga : (hargaBase(progOf(prog), freq, bayar, m.paketN) || +m.harga);
+  return { ...m, prog, freq, bayar, harga, kuota: kuotaPaket(freq, bayar, m.paketN), khususKet: x.ket || '' };
 }
 
 /* =========================================================
@@ -3893,6 +3944,110 @@ function sisaCell(m) {
   const q = kuotaInfo(m), n = Math.max(0, q.sisaLunas);
   return `<span class="badge ${q.sisaLunas <= 1 && !q.unpaid ? 'b-red' : q.sisaLunas <= 2 ? 'b-amber' : 'b-green'}" title="kuota ${q.kuota} − terpakai ${q.terpakai} sejak ${fmtDate(m.paketMulai)}">${n}</span>${q.unpaid ? `<div class="xs muted">+${q.unpaid.kuota} ${q.unpaid.status === 'menunggu' ? 'dicek' : 'belum lunas'}</div>` : ''}`;
 }
+/* =========================================================
+   REVISI 4 (8 Des 2026): paket custom per pertemuan, omset dibagi
+   sesuai pertemuan yang berjalan, pricelist per kategori
+   ========================================================= */
+
+/* ---------- omset paket: dibagi ke bulan sesuai pertemuan ----------
+   urutan pemakaian kuota: sisa awal (kuotaAwal) → tagihan paket urut jatuh tempo.
+   pertemuan = absensi terhitung (sudah lewat) + jadwal mendatang (proyeksi) */
+let MEETC = { t: 0, fut: null, m: {} };
+function meetCache() { if (Date.now() - MEETC.t > 3000) MEETC = { t: Date.now(), fut: null, m: {} }; return MEETC; }
+function futureMeet() {
+  const c = meetCache(); if (c.fut) return c.fut;
+  const fut = {}, t = todayStr();
+  for (let i = 0; i < 400; i++) { const d = addDays(t, i); sessionsOn(d).forEach(s => { if (s.trial || s.state !== 'ok') return; s.muridIds.forEach(mid => { if (!G('absm', absmKey(s, mid))) (fut[mid] = fut[mid] || []).push(d); }); }); }
+  return (c.fut = fut);
+}
+function meetDates(mid) {
+  const c = meetCache(); if (c.m[mid]) return c.m[mid];
+  const m = G('murid', mid) || {}, cs = countedSt(), since = m.paketMulai || '', t = todayStr();
+  const past = absmOf(mid).filter(a => cs.includes(a.status) && (a.tgl || '') >= since).map(a => a.tgl).sort();
+  const fut = (m.status || 'Aktif') === 'Aktif' ? (futureMeet()[mid] || []).filter(d => d >= t) : [];
+  return (c.m[mid] = past.concat(fut));
+}
+function alokasiMeet(i) {
+  const m = G('murid', i.muridId); if (!m) return null;
+  const pk = L('inv').filter(x => x.muridId === m.id && x.jenis === 'paket').sort(byStr(x => (x.jatuhTempo || x.tgl || '') + x.id));
+  let start = Number(m.kuotaAwal) || 0;
+  for (const x of pk) { if (x.id === i.id) break; start += +x.kuota || 0; }
+  const kuota = +i.kuota || 0, tot = +i.nominal || 0; if (!kuota) return null;
+  const ds = meetDates(m.id).slice(start, start + kuota), by = {};
+  ds.forEach(d => { by[d.slice(0, 7)] = (by[d.slice(0, 7)] || 0) + 1; });
+  const sisa = kuota - ds.length; if (sisa > 0) { const k = ds.length ? ds[ds.length - 1].slice(0, 7) : String(i.jatuhTempo || i.tgl || todayStr()).slice(0, 7); by[k] = (by[k] || 0) + sisa; }
+  const ks = Object.keys(by).sort(); let acc = 0;
+  return ks.map((ym, n) => { const nom = n === ks.length - 1 ? Math.round((tot - acc) * 100) / 100 : Math.round(tot * by[ym] / kuota * 100) / 100; acc += nom; return { ym, nom, ke: n + 1, dari: ks.length, pertemuan: by[ym], kuota }; });
+}
+const isPaketCustom = i => i.jenis === 'paket' && (i.bayar === 'paket' || (i.freq && !['4', '8', '12', 'sesi'].includes(String(i.freq))));
+
+/* ---------- nominal 2 desimal ---------- */
+const money = n => { const v = Math.round((Number(n) || 0) * 100) / 100; return v.toLocaleString('id-ID', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
+
+/* ---------- kategori program & pricelist per kategori ---------- */
+const KAT_DEF = [
+  ['Les Mandarin', '🀄', 'Les Mandarin reguler: anak & dewasa, materi sekolah, YCT, conversation'],
+  ['HSK', '🎓', 'Persiapan ujian HSK (Hanyu Shuiping Kaoshi) level 1–6'],
+  ['TOCFL', '🏮', 'Persiapan ujian TOCFL (Mandarin Taiwan) — Novice s/d Band C']
+];
+const katOf = p => String((p && p.kategori) || (/HSK/i.test((p && (p.nama + ' ' + (p.kelas || ''))) || '') ? 'HSK' : /TOCFL/i.test((p && (p.nama + ' ' + (p.kelas || ''))) || '') ? 'TOCFL' : 'Les Mandarin')).trim();
+const katSlug = k => String(k).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'program';
+const katInfo = k => KAT_DEF.find(x => x[0] === k) || [k, '📘', ''];
+const katList = ps => { const have = [...new Set(ps.map(katOf))]; return KAT_DEF.map(x => x[0]).filter(k => have.includes(k)).concat(have.filter(k => !KAT_DEF.some(x => x[0] === k))); };
+const progSearch = (p, q) => { q = String(q || '').toLowerCase().trim(); return !q || q.split(/\s+/).every(w => [p.nama, p.kelas, p.jenis, p.mode, katOf(p), p.tipe === 'grup' ? 'group grup kelompok' : 'private privat 1-on-1', p.durasi + ' menit'].join(' ').toLowerCase().includes(w)); };
+
+/* homepage: halaman pricelist sendiri per kategori → link  …/#harga-hsk */
+function homeKatCards(progs) {
+  const hide = window.__homeHide || [];
+  return katList(progs).map(k => {
+    const ps = progs.filter(p => katOf(p) === k), inf = katInfo(k), hs = ps.filter(p => !hide.includes(p.jenis)).flatMap(p => ['4', '8', '12'].map(f => hargaProg(p, f, 'bulan'))).filter(Boolean);
+    return `<a class="hm-kat" href="#harga-${katSlug(k)}"><span class="hm-kat-i">${inf[1]}</span><b>${esc(k)}</b><p>${esc(inf[2] || ps.map(p => p.nama).join(', '))}</p><span class="chips">${[...new Set(ps.map(p => p.jenis))].map(j => `<span class="chip">${esc(j)}</span>`).join('')}</span>${hs.length ? `<span class="hm-from">mulai <b>${rp(Math.min(...hs))}</b> / bulan</span>` : '<span class="hm-from">Hubungi admin</span>'}<span class="hm-kat-go">Lihat pricelist ${ic('arrow')}</span></a>`;
+  }).join('');
+}
+function homePriceTables(ps) {
+  const hide = window.__homeHide || [];
+  return JENIS.filter(j => ps.some(p => p.jenis === j)).map(j => `<div class="hm-pj"><h3>${(JENIS_INFO[j] || ['📘'])[0]} ${esc(j)}</h3>${hide.includes(j) ? `<div class="hm-ask" style="margin:0;max-width:none"><b style="font-size:17px">${ps.filter(p => p.jenis === j).map(p => esc(p.nama)).join(' · ')}</b><p>Biaya menyesuaikan lokasi & jadwal. Hubungi admin untuk info lebih lanjut.</p><a class="btn wa" href="${window.__homeWa || '#kontak'}" target="_blank" rel="noopener">${ic('wa')} Hubungi admin</a></div>` : homePriceList(ps.filter(p => p.jenis === j))}</div>`).join('') || '<div class="empty">Program tidak ditemukan. Coba kata lain, mis. HSK, TOCFL, private, online.</div>';
+}
+function homePriceList(ps) {
+  return `<div class="hm-prices">${ps.map(p => `<div class="hm-pt"><div class="hm-pth" style="background:${p.warna}"><b>${esc(p.nama)}</b><span>${esc(p.mode || '')} · ${p.durasi} menit${p.tipe === 'grup' ? ' · grup' : ' · 1-on-1'}</span></div>
+    <table><thead><tr><th></th><th>Per bulan</th><th>Paket 3 bulan</th></tr></thead><tbody>${['4', '8', '12'].filter(f => hargaProg(p, f, 'bulan') || hargaProg(p, f, '3bulan')).map(f => `<tr><td><b>${f}x</b><small>/bulan</small></td><td>${hargaProg(p, f, 'bulan') ? rp(hargaProg(p, f, 'bulan')) : '-'}</td><td class="p3">${hargaProg(p, f, '3bulan') ? rp(hargaProg(p, f, '3bulan')) : '-'}</td></tr>`).join('')}
+    ${+p.hargaSesi ? `<tr><td><b>Per sesi</b></td><td colspan="2">${rp(p.hargaSesi)}</td></tr>` : ''}</tbody></table></div>`).join('')}</div>`;
+}
+function homeCari(q) {
+  const box = $('#hmCari'); if (!box) return;
+  const ps = (window.__homeProg || []).filter(p => progSearch(p, q));
+  box.innerHTML = String(q || '').trim() ? `<div class="hm-cari-h">${ps.length} program cocok untuk “${esc(q)}”</div>${homePriceTables(ps)}` : '';
+}
+/** halaman pricelist 1 kategori (dipanggil dari renderHome saat hash = #harga-xxx) */
+function homePricePage(slug) {
+  const progs = window.__homeProg || [], ks = katList(progs), k = ks.find(x => katSlug(x) === slug);
+  if (!k) return false;
+  const inf = katInfo(k), ps = progs.filter(p => katOf(p) === k), wa = window.__homeWaT ? window.__homeWaT(`Halo, saya ingin info / daftar les ${k} 🙏`) : '#kontak';
+  $('#hmMain').innerHTML = `<section class="hm-sec hm-pp"><a class="hm-back" href="#biaya">← Semua program</a>
+    <div class="hm-pp-h"><span class="hm-kat-i">${inf[1]}</span><div><h1>Pricelist ${esc(k)}</h1><p>${esc(inf[2])}</p></div></div>
+    <div class="chips hm-tabs">${ks.map(x => `<a class="chip ${x === k ? 'on' : ''}" href="#harga-${katSlug(x)}">${katInfo(x)[1]} ${esc(x)}</a>`).join('')}</div>
+    ${homePriceTables(ps)}
+    <div class="hm-pp-f"><a class="btn lg wa" href="${wa}" target="_blank" rel="noopener">${ic('wa')} Tanya / daftar ${esc(k)}</a><button class="btn lg ghost" onclick="homeShare('${slug}')">${ic('link')} Salin link pricelist</button></div>
+    <p class="xs muted" style="text-align:center;margin-top:10px">Harga dapat berubah sewaktu-waktu. Paket 3 bulan lebih hemat · 4x / 8x / 12x pertemuan per bulan.</p></section>`;
+  document.title = `Pricelist ${k} — Huatong Mandarin`; window.scrollTo(0, 0);
+  return true;
+}
+function homeShare(slug) { copyText(location.href.split('#')[0] + '#harga-' + slug); }
+function homeCariSet(q) { const i = $('#hmQ'); if (i) { i.value = q; homeCari(q); } }
+function homeRoute() {
+  if (!window.__homeHTML || !$('#hmMain')) return;
+  const h = location.hash || '', m = /^#harga-([\w-]+)$/.exec(h);
+  if (m && homePricePage(m[1])) return;
+  if ($('#hmMain').dataset.page !== 'home' || $('.hm-pp')) { $('#hmMain').innerHTML = window.__homeHTML; $('#hmMain').dataset.page = 'home'; document.title = 'Huatong Mandarin Tuition Center'; homeAfter(); const el = h && h.length > 1 && document.getElementById(h.slice(1)); if (el) el.scrollIntoView(); }
+}
+window.addEventListener('hashchange', homeRoute);
+
+/* admin: filter program per kategori + cari */
+function progFilterBar() {
+  const ks = katList(progList()), cur = S.f.progKat || '';
+  return `<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><input class="input" style="max-width:240px" placeholder="Cari program… (HSK, private, online)" value="${esc(S.f.progQ || '')}" oninput="S.f.progQ=this.value;progFilter()"><div class="chips">${[''].concat(ks).map(k => `<button type="button" class="chip ${cur === k ? 'on' : ''}" onclick="S.f.progKat='${esc(k)}';rerender()">${k ? katInfo(k)[1] + ' ' + esc(k) : 'Semua'} <span class="xs muted">${k ? progList().filter(p => katOf(p) === k).length : progList().length}</span></button>`).join('')}</div></div>`;
+}
+function progFilter() { $$('#progTbl tr[data-p]').forEach(tr => { const p = G('prog', tr.dataset.p); tr.style.display = p && progSearch(p, S.f.progQ) && (!S.f.progKat || katOf(p) === S.f.progKat) ? '' : 'none'; }); }
 /* =========================================================
    PORTAL LAOSHI
    ========================================================= */
