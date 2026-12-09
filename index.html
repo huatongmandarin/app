@@ -586,6 +586,11 @@ tr.hl-row td{background:var(--or-50)}
 .pr-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#faf6f2;border-radius:14px;padding:8px;margin-bottom:8px}
 .pr-row>select:first-child{flex:1 1 200px}.pr-d{display:inline-flex;gap:4px;align-items:center;flex:1 1 280px}.pr-d .input{min-width:0}
 .pr-row [data-p=k],.pr-row [data-p=prog]{flex:1 1 200px}.pr-row [data-p=f]{flex:0 1 150px}.pr-row [data-p=h]{flex:0 1 170px}.pr-k{flex:1 1 160px}
+.zoom-btn{display:inline-flex;align-items:baseline;gap:1px;line-height:1}.zoom-btn b{font-family:var(--font-h)}
+.zm-pop{position:fixed;z-index:9999;background:#fff;border-radius:18px;box-shadow:0 14px 40px rgba(60,30,10,.18);padding:12px;min-width:210px;border:1px solid var(--line)}
+.zm-h{font-weight:800;font-size:13px;color:var(--ink-2);margin-bottom:8px}.zm-r{display:flex;align-items:center;gap:8px}
+.zm-r button{flex:1;border:2px solid var(--line);background:#fff;border-radius:12px;padding:8px;font-weight:800;font-size:17px;cursor:pointer}.zm-r button:hover{border-color:var(--or);background:var(--or-50)}
+.zm-r span{min-width:54px;text-align:center;font-weight:800;font-size:15px}.zm-reset{width:100%;margin-top:8px;border:0;background:var(--or-50);color:var(--or-d,#E0601F);border-radius:10px;padding:7px;font-weight:800;cursor:pointer}.zm-f{font-size:11px;color:var(--muted);text-align:center;margin-top:6px}
 @media(max-width:480px){.hide-xs{display:none}}
 @media print{body *{visibility:hidden}.print-area,.print-area *{visibility:visible}.print-area{position:absolute;left:0;top:0;width:100%}}
 </style>
@@ -1332,7 +1337,7 @@ function renderLogin() {
   const st = SET(), lk = LOCK;
   if (lk) S.tab.login = lk;
   const other = ['admin', 'guru', 'ortu'].filter(r => r !== lk).map(r => `<a href="${roleHref(r)}" style="font-weight:800">${ROLE_TITLE[r].replace('Portal ', '')}</a>`).join(' · ');
-  $('#app').innerHTML = `<div class="login-wrap"><div class="login-card fx" id="loginCard">
+  $('#app').innerHTML = `<div class="login-wrap"><div style="position:fixed;top:12px;right:12px;z-index:5">${typeof zoomBtn === 'function' ? zoomBtn() : ''}</div><div class="login-card fx" id="loginCard">
     <img class="logo" src="${LOGO}" alt="Huatong">
     <h1>${lk ? `<span class="hl">${esc(ROLE_TITLE[lk].replace('Portal ', ''))}</span>` : 'Portal <span class="hl">Huatong</span>'}</h1>
     <p class="muted small">${lk ? 'Portal ' + esc(st.namaLembaga || 'Huatong Mandarin Tuition Center') : esc(st.tagline || 'Mandarin Tuition Center')}</p>
@@ -1373,6 +1378,7 @@ async function doLogin(e) {
 function startApp() {
   S.role = SES.role; S.uid = SES.uid;
   if (S.role === 'admin') renderAdmin(); else if (S.role === 'guru') renderGuru(); else renderOrtu();
+  if (typeof zoomApply === 'function') zoomApply();
   if (DEMO && !$('.mode-flag')) { const f = document.createElement('div'); f.className = 'mode-flag'; f.textContent = 'MODE DEMO'; document.body.appendChild(f); }
   window.scrollTo(0, 0);
 }
@@ -2028,7 +2034,7 @@ function renderAdmin() {
       <div class="topbar">
         <button class="icon-btn menu-btn" onclick="toggleSide(true)">${ic('menu')}</button>
         <h2 id="pageTitle"></h2><div class="spacer"></div>
-        <button class="icon-btn" title="Muat ulang data" onclick="refreshAll()">${ic('refresh')}</button>
+        ${zoomBtn()}<button class="icon-btn" title="Muat ulang data" onclick="refreshAll()">${ic('refresh')}</button>
         <div class="user-pill"><span class="nm">${AK().owner ? 'Owner' : esc(SES.nama || SES.uid) + ' · Staf'}</span><div class="avatar">${AK().owner ? 'OW' : esc(initials(SES.nama || SES.uid))}</div></div>
       </div>
       <div class="content" id="page"></div>
@@ -3270,6 +3276,7 @@ PAGES.pengaturan = () => {
     <div style="margin-top:8px">${L('libur').sort(byStr(x => x.id)).map(x => `<div class="li"><div class="meta"><b>${fmtDay(x.id)}</b><span class="xs muted">${esc(x.nama)}</span></div><button class="icon-btn danger" onclick="del('libur','${x.id}','Dihapus').then(rerender)">${ic('trash')}</button></div>`).join('') || '<div class="xs muted">Belum ada libur lembaga</div>'}</div>
     <h4 style="margin:12px 0 4px;font-size:14px">Libur nasional berikutnya</h4><div class="chips">${up.map(([d, n]) => `<span class="badge b-red">${fmtDate(d)} · ${esc(n)}</span>`).join('')}</div></div>
   ${AK().owner ? adminAksesCard() : ''}
+  ${zoomSetCard()}
   <div class="card"><h3>Password saya <span class="xs muted">· ${esc(SES.uid)}</span></h3><form class="form-grid" onsubmit="gantiPass(event)">${fld('Password lama', 'old', '', 'full', true, 'password')}${fld('Password baru (min. 6)', 'n1', '', '', true, 'password')}${fld('Ulangi password baru', 'n2', '', '', true, 'password')}<div class="full"><button class="btn">${ic('key')} Ganti password</button></div></form></div>
   <div class="card"><h3>Penyimpanan foto & file</h3><div id="statBox" class="small muted">Memuat…</div>
     <form class="row" style="margin-top:10px" onsubmit="purgeFoto(event)"><span class="small">Hapus foto absensi lebih lama dari</span><select class="input" name="bln" style="max-width:120px">${[3, 6, 12].map(n => `<option value="${n}" ${n === 6 ? 'selected' : ''}>${n} bulan</option>`).join('')}</select><button class="btn sm ghost">${ic('trash')} Bersihkan</button></form>
@@ -3674,7 +3681,7 @@ async function renderHome() {
   $('#app').innerHTML = `<div class="hm">
   <header class="hm-nav"><a class="hm-brand" href="#top"><img src="${LOGO}" alt=""><span><b>Huatong</b><small>Mandarin Tuition Center</small></span></a>
     <nav class="hm-links"><a href="#program">Program</a><a href="#biaya">Biaya</a>${igs.length || gal.length ? '<a href="#portfolio">Kegiatan</a>' : ''}<a href="#kenapa">Kenapa Huatong</a><a href="#kontak">Kontak</a></nav>
-    <div class="hm-portal"><a class="btn sm ghost" href="${roleHref('guru')}">Laoshi</a><a class="btn sm" href="${roleHref('ortu')}">${ic('user')} Portal Ortu</a></div></header>
+    <div class="hm-portal">${zoomBtn('btn sm ghost')}<a class="btn sm ghost" href="${roleHref('guru')}">Laoshi</a><a class="btn sm" href="${roleHref('ortu')}">${ic('user')} Portal Ortu</a></div></header>
   <main id="hmMain" data-page="home">
   <section class="hm-hero" id="top"><div class="hm-hero-t">
       <span class="hm-kick">你好！ Les Mandarin anak & dewasa</span>
@@ -4145,10 +4152,32 @@ function ultahCard() {
       ${u.hari === 0 ? '<span class="badge b-or">🎉 Hari ini</span>' : `<span class="badge b-gray">${u.hari} hari lagi</span>`}
       <button class="btn sm wa" onclick="openWa('${esc(g.wa || '')}', ${esc(JSON.stringify(`Selamat ulang tahun, ${g.nama}! 🎂🎉 Terima kasih atas dedikasinya mengajar di ${SET().namaLembaga || 'Huatong'}. Semoga sehat, bahagia & sukses selalu. 生日快乐！`))})">${ic('wa')} Ucapkan</button></div>`).join('')}</div>`;
 }
+
+/* ---------- ukuran tulisan (per perangkat, + bawaan dari Pengaturan) ---------- */
+const ZOOMS = [80, 90, 100, 110, 125, 140, 160], ZKEY = 'ht_zoom';
+const zoomNow = () => { const p = +store.get(ZKEY); return ZOOMS.includes(p) ? p : (ZOOMS.includes(+SET().zoomDef) ? +SET().zoomDef : 100); };
+function zoomApply(v = zoomNow()) { document.body.style.zoom = v === 100 ? '' : String(v / 100); const l = $('#zmVal'); if (l) l.textContent = v + '%'; }
+function zoomStep(d) { const i = ZOOMS.indexOf(zoomNow()); const v = d === 0 ? (ZOOMS.includes(+SET().zoomDef) ? +SET().zoomDef : 100) : ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, (i < 0 ? 2 : i) + d))]; if (d === 0) store.del(ZKEY); else store.set(ZKEY, v); zoomApply(v); }
+const zoomBtn = (cls = 'icon-btn') => `<button type="button" class="${cls} zoom-btn" title="Ukuran tulisan" onclick="zoomMenu(this,event)"><b style="font-size:13px">A</b><b style="font-size:17px">A</b></button>`;
+function zoomMenu(btn, e) {
+  e && e.stopPropagation(); const old = $('#zmPop'); if (old) { old.remove(); return; }
+  const r = btn.getBoundingClientRect(), p = document.createElement('div');
+  p.id = 'zmPop'; p.className = 'zm-pop';
+  p.innerHTML = `<div class="zm-h">Ukuran tulisan</div><div class="zm-r"><button type="button" onclick="zoomStep(-1)" title="Perkecil">A−</button><span id="zmVal">${zoomNow()}%</span><button type="button" onclick="zoomStep(1)" title="Perbesar">A+</button></div><button type="button" class="zm-reset" onclick="zoomStep(0)">Ukuran normal</button><div class="zm-f">Tersimpan di perangkat ini</div>`;
+  p.style.top = Math.min(window.innerHeight - 160, r.bottom + 8) + 'px'; p.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+  document.documentElement.appendChild(p); p.addEventListener('click', ev => ev.stopPropagation());
+  setTimeout(() => document.addEventListener('click', function cl() { const x = $('#zmPop'); if (x) x.remove(); document.removeEventListener('click', cl); }), 0);
+}
+zoomApply();
+function zoomSetCard() {
+  const v = ZOOMS.includes(+SET().zoomDef) ? +SET().zoomDef : 100;
+  return `<div class="card"><h3>Ukuran tulisan</h3><p class="small muted" style="margin-top:0">Tiap orang bisa membesarkan / mengecilkan tulisan sendiri lewat tombol <b>AA</b> di pojok atas (tersimpan di perangkatnya). Di sini atur ukuran <b>bawaan</b> untuk semua portal (admin, laoshi, ortu).</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap">${ZOOMS.map(z => `<button type="button" class="chip ${z === v ? 'on' : ''}" onclick="put('set',{...SET(),id:'main',zoomDef:${z}},'Ukuran bawaan disimpan ✓').then(()=>{zoomApply();rerender()})">${z}%${z === 100 ? ' (normal)' : ''}</button>`).join('')}</div></div>`;
+}
 /* =========================================================
    PORTAL LAOSHI
    ========================================================= */
-const ptop = (nama, sub) => `<div class="ptop"><div class="pbrand"><img src="${LOGO}" alt=""><div style="min-width:0"><b>${esc(SET().namaLembaga || 'Huatong')}</b><span>${sub}</span></div></div><div class="spacer"></div>${bellBtn()}<button class="icon-btn" title="Muat ulang" onclick="refreshAll()">${ic('refresh')}</button><button class="btn sm ghost" onclick="logout()">${ic('logout')}<span class="hide-xs"> Keluar</span></button></div>`;
+const ptop = (nama, sub) => `<div class="ptop"><div class="pbrand"><img src="${LOGO}" alt=""><div style="min-width:0"><b>${esc(SET().namaLembaga || 'Huatong')}</b><span>${sub}</span></div></div><div class="spacer"></div>${zoomBtn()}${bellBtn()}<button class="icon-btn" title="Muat ulang" onclick="refreshAll()">${ic('refresh')}</button><button class="btn sm ghost" onclick="logout()">${ic('logout')}<span class="hide-xs"> Keluar</span></button></div>`;
 function renderGuru(anim = true) {
   const g = G('guru', S.uid) || { nama: S.uid }, t = todayStr(), n = sessionsOn(t).filter(s => s.guruId === S.uid && (s.state === 'ok' || s.trial)).length;
   $('#app').innerHTML = `${ptop(g.nama, 'Portal Laoshi')}<div class="pwrap ${anim ? 'fx' : ''}">
