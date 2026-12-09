@@ -830,6 +830,9 @@ const Remote = {
   login: (r, u, p) => Remote.rpc('ht_login', { p_role: r, p_user: u, p_pass: p }),
   logout: t => Remote.rpc('ht_logout', { p_token: t }),
   pass: (t, o, n) => Remote.rpc('ht_pass', { p_token: t, p_old: o, p_new: n }),
+  adminList: t => Remote.rpc('ht_admin_list', { p_token: t }),
+  adminPut: (t, u, n, p) => Remote.rpc('ht_admin_put', { p_token: t, p_user: u, p_nama: n, p_pass: p }),
+  adminDel: (t, u) => Remote.rpc('ht_admin_del', { p_token: t, p_user: u }),
   load: t => Remote.rpc('ht_load', { p_token: t }),
   save: (t, items) => Remote.rpc('ht_save', { p_token: t, p_items: items }),
   filePut: (t, f) => Remote.rpc('ht_file_put', { p_token: t, p_id: f.id, p_kind: f.kind, p_name: f.name, p_mime: f.mime, p_b64: f.b64 }),
@@ -846,7 +849,10 @@ let API = Remote; // diganti Mock saat DEMO (lihat 3_demo.js)
 /* =========================================================
    CACHE DATA DI BROWSER
    ========================================================= */
-let DB = {}, SES = null, DBV = 0, lastLoad = 0;
+let DB = {}, SES = null, DBV = 0, lastLoad = 0, AKS = null;
+/** hak akses admin: owner = semua; staf = sesuai Pengaturan → Akun admin & akses */
+const AK = () => AKS || { owner: true, tagihan: true, laporan: true };
+const keuOK = () => !!(AK().tagihan || AK().laporan);
 const KINDS = ['set','prog','guru','murid','kelas','absm','absg','resch','libur','inv','kas','gaji','rapor','materi','tugas','tdone','info','izin','trial','quiz','qres'];
 const K = k => DB[k] || (DB[k] = {});
 const L = k => Object.values(K(k));
@@ -860,7 +866,7 @@ async function reload(silent) {
   if (!silent) busy(true);
   try {
     const r = await API.load(SES.token);
-    ingest(r.rows || []); lastLoad = Date.now();
+    ingest(r.rows || []); lastLoad = Date.now(); AKS = r.akses || null;
     if (r.now) { const skew = Date.parse(r.now) - Date.now(); S.skew = Math.abs(skew) > 3 * 60000 ? skew : 0; }
     return true;
   } catch (e) { toast(e.message, true); return false; }
@@ -1333,7 +1339,7 @@ function renderLogin() {
     ${lk ? '<div style="height:14px"></div>' : tabsHTML('login', [['admin', 'Admin'], ['guru', 'Laoshi'], ['ortu', 'Murid / Ortu']], S.tab.login || 'admin')}
     <div id="tb-login" class="tab-body">${TABFN.login(S.tab.login || 'admin')}</div>
     ${lk ? `<p class="xs muted" style="margin-top:12px">Masuk ke portal lain: ${other}</p><p class="xs" style="margin-top:6px"><a href="${location.protocol === 'file:' ? location.pathname : BASE}${DEMO ? '?demo=1' : ''}" style="font-weight:800">← Beranda Huatong</a></p>` : ''}
-    ${DEMO ? `<div class="demo-box"><b>Mode Demo</b> — data contoh, tersimpan di browser ini saja.<br>Admin: <b>admin</b> / <b>huatong123</b> · Laoshi: <b>G01</b> PIN <b>111111</b> · Ortu: <b>HT001</b> kode <b>123456</b>
+    ${DEMO ? `<div class="demo-box"><b>Mode Demo</b> — data contoh, tersimpan di browser ini saja.<br>Owner: <b>admin</b> / <b>huatong123</b> · Staf admin: <b>staf</b> / <b>staf123</b> · Laoshi: <b>G01</b> PIN <b>111111</b> · Ortu: <b>HT001</b> kode <b>123456</b>
       <div style="margin-top:6px"><a href="${BASE + (lk ? SEG_OF[lk] : '')}" style="font-weight:800">→ Ke portal asli (Supabase)</a></div></div>`
       : `<p class="xs muted" style="margin-top:14px">Ingin mencoba dulu? <a href="?demo=1" style="font-weight:800">Buka mode demo</a></p>`}
   </div></div>`;
@@ -1354,7 +1360,7 @@ async function doLogin(e) {
   btn.disabled = true; btn.innerHTML = '<span class="spin" style="width:18px;height:18px;border-width:2px;border-color:#fff6;border-top-color:#fff"></span> Memeriksa…';
   try {
     const r = await API.login(role, f.user, f.pass);
-    SES = { token: r.token, role: r.role, uid: r.uid, mustChange: r.mustChange };
+    SES = { token: r.token, role: r.role, uid: r.uid, mustChange: r.mustChange, level: r.level || '', nama: r.nama || '' };
     store.set(skey(SES.role), SES); store.set(LASTK, SES.role);
     if (!(await reload())) throw new Error('Gagal memuat data');
     startApp();
@@ -1377,7 +1383,7 @@ function rerender() {
 async function logout() {
   const oldRole = SES ? SES.role : (LOCK || 'admin');
   try { if (SES) API.logout(SES.token).catch(() => {}); } catch (e) {}
-  SES = null; S.role = null; S.uid = null; S.page = 'dashboard'; S.f = {};
+  SES = null; AKS = null; S.role = null; S.uid = null; S.page = 'dashboard'; S.f = {};
   const lr = S.tab.login; S.tab = { login: lr };
   store.del(skey(oldRole)); closeModal(true); if (LOCK) S.tab.login = LOCK; renderLogin();
 }
@@ -1617,14 +1623,23 @@ const Mock = {
   async login(role, user, pass) {
     await this.wait(250); const u = String(user || '').trim().toUpperCase(), R = this.db.rows; let id = null;
     if (role === 'admin' && u === 'ADMIN' && pass === this.db.adminPass) id = 'admin';
+    if (!this.db.admins) this.db.admins = { staf: { pass: 'staf123', nama: 'Staf Admin' } };
+    const adm = role === 'admin' && u !== 'ADMIN' && (this.db.admins || {})[u.toLowerCase()]; if (adm && adm.pass === pass) id = u.toLowerCase();
     if (role === 'guru' && R.guru[u] && R.guru[u].pin === pass && (R.guru[u].status || 'Aktif') === 'Aktif') id = u;
     if (role === 'ortu' && R.murid[u] && R.murid[u].kode === pass) id = u;
     if (!id) throw new Error('ID atau password salah');
     const token = fileIdNew(); this.db.sess[token] = { role, uid: id }; this.persist();
-    return { token, role, uid: id, mustChange: false };
+    return { token, role, uid: id, mustChange: false, level: role === 'admin' ? (id === 'admin' ? 'owner' : 'staf') : '', nama: role === 'admin' && id !== 'admin' ? (this.db.admins[id].nama || id) : '' };
   },
   async logout(t) { this.sync(); delete this.db.sess[t]; this.persist(); return { ok: true }; },
-  async pass(t, o, n) { await this.wait(); if (o !== this.db.adminPass) throw new Error('Password lama salah'); if (String(n).length < 6) throw new Error('Password baru minimal 6 karakter'); this.db.adminPass = n; this.persist(); return { ok: true }; },
+  akses(s) { if (s.role !== 'admin') return null; if (s.uid === 'admin') return { owner: true, tagihan: true, laporan: true }; const st = ((this.db.rows.set || {}).main || {}).stafAkses || {}; return { owner: false, tagihan: !!(st.tagihan || st.laporan), laporan: !!st.laporan }; },
+  owner(t) { const s = this.sess(t); if (!(this.akses(s) || {}).owner) throw new Error('TIDAK_DIIZINKAN: hanya owner'); return s; },
+  async adminList(t) { await this.wait(); this.owner(t); return [{ username: 'admin', nama: 'Owner', level: 'owner' }].concat(Object.entries(this.db.admins || {}).map(([u, a]) => ({ username: u, nama: a.nama || '', level: 'staf' }))); },
+  async adminPut(t, u, nama, pass) { await this.wait(); this.owner(t); u = String(u || '').trim().toLowerCase(); if (!/^[a-z0-9._-]{3,30}$/.test(u)) throw new Error('Username 3–30 huruf kecil/angka (boleh . _ -)'); if (u === 'admin') throw new Error('Akun owner lain tidak bisa diubah di sini');
+    const A = this.db.admins || (this.db.admins = {}), ex = A[u]; if (!ex && String(pass || '').length < 6) throw new Error('Password minimal 6 karakter'); if (pass && String(pass).length < 6) throw new Error('Password minimal 6 karakter');
+    A[u] = { ...(ex || {}), nama: String(nama || '').trim(), ...(pass ? { pass } : {}) }; this.persist(); return { ok: true }; },
+  async adminDel(t, u) { await this.wait(); this.owner(t); if (u === 'admin') throw new Error('Akun owner tidak bisa dihapus'); delete (this.db.admins || {})[u]; Object.keys(this.db.sess).forEach(k => { if (this.db.sess[k].role === 'admin' && this.db.sess[k].uid === u) delete this.db.sess[k]; }); this.persist(); return { ok: true }; },
+  async pass(t, o, n) { await this.wait(); const s0 = this.sess(t); if (s0.uid !== 'admin') { const a = (this.db.admins || {})[s0.uid]; if (!a || a.pass !== o) throw new Error('Password lama salah'); if (String(n).length < 6) throw new Error('Password baru minimal 6 karakter'); a.pass = n; this.persist(); return { ok: true }; } if (o !== this.db.adminPass) throw new Error('Password lama salah'); if (String(n).length < 6) throw new Error('Password baru minimal 6 karakter'); this.db.adminPass = n; this.persist(); return { ok: true }; },
   async load(t) {
     await this.wait(); const s = this.sess(t), R = this.db.rows;
     // sesi uji coba selalu "sedang berlangsung" agar fitur absen bisa dicoba kapan saja
@@ -1633,7 +1648,8 @@ const Mock = {
       const n = new Date(), m = Math.min(23 * 60, n.getHours() * 60 + n.getMinutes() + 9); const j = minToHM(m - m % 5);
       kd.jadwal = [0, 1, 2, 3, 4, 5, 6].map(h => ({ h, j })); kd.mulai = td; kd.selesai = td; this.persist();
     }
-    return { role: s.role, uid: s.uid, now: new Date().toISOString(), rows: mockFilter(s.role, s.uid, R) };
+    const ak = this.akses(s);
+    return { role: s.role, uid: s.uid, now: new Date().toISOString(), rows: mockFilter(s.role, s.uid, R, ak), akses: ak };
   },
   async save(t, items) {
     await this.wait(); const s = this.sess(t), R = this.db.rows, out = [];
@@ -1642,11 +1658,13 @@ const Mock = {
       const k = it.k, id = it.id, ex = (R[k] || {})[id];
       if (!KINDS.includes(k)) throw new Error('Data tidak valid');
       if (it.del) {
-        const ok = s.role === 'admin' || !ex || (s.role === 'guru' && ((k === 'tugas' && ex.guruId === s.uid) || (k === 'rapor' && ex.guruId === s.uid && ex.status !== 'terbit') || (k === 'izin' && ex.guruId === s.uid && ex.status === 'menunggu') || (k === 'info' && ex.by === s.uid))) || (s.role === 'ortu' && k === 'tdone' && ex.muridId === s.uid);
+        const ak = s.role === 'admin' ? this.akses(s) : null;
+        const ok = (ak && (ak.owner || (!['kas', 'gaji', 'inv', 'set'].includes(k)) || (['kas', 'gaji'].includes(k) && ak.laporan) || (k === 'inv' && ak.tagihan))) || !ex || (s.role === 'guru' && ((k === 'tugas' && ex.guruId === s.uid) || (k === 'rapor' && ex.guruId === s.uid && ex.status !== 'terbit') || (k === 'izin' && ex.guruId === s.uid && ex.status === 'menunggu') || (k === 'info' && ex.by === s.uid))) || (s.role === 'ortu' && k === 'tdone' && ex.muridId === s.uid);
         if (!ok) throw new Error('Tidak diizinkan menghapus data ' + k);
         delete (R[k] || {})[id]; continue;
       }
       let d = clone(it.d), ok = s.role === 'admin';
+      if (s.role === 'admin') { const ak = this.akses(s); if (!ak.owner) { if (['kas', 'gaji'].includes(k) && !ak.laporan) throw new Error('TIDAK_DIIZINKAN: laporan keuangan hanya untuk owner'); if (k === 'inv' && !ak.tagihan) throw new Error('TIDAK_DIIZINKAN: tagihan hanya untuk owner'); if (k === 'set') { delete d.stafAkses; if (ex && ex.stafAkses) d.stafAkses = clone(ex.stafAkses); } } }
       if (s.role === 'guru') {
         if (k === 'absm' && mk.has(d.kelasId)) { ok = true; d.oleh = s.uid; }
         if (k === 'absg' && d.guruId === s.uid) ok = true;
@@ -1703,11 +1721,15 @@ function mockSisaNotify(R, mid) {
   (R.info || (R.info = {}))[id] = d; return ['info', id, clone(d)];
 }
 const pick0 = (d, ks) => { const o = {}; ks.forEach(x => { if (d[x] !== undefined) o[x] = d[x]; }); return o; };
-function mockFilter(role, uid, R) {
+function mockFilter(role, uid, R, ak) {
   const all = [], push = (k, id, d) => all.push([k, id, clone(d)]);
   const each = (k, f) => Object.entries(R[k] || {}).forEach(([id, d]) => f(id, d));
   const omit = (d, ks) => { const o = { ...d }; ks.forEach(x => delete o[x]); return o; };
   const pick = (d, ks) => { const o = {}; ks.forEach(x => { if (d[x] !== undefined) o[x] = d[x]; }); return o; };
+  if (role === 'admin' && ak && !ak.owner) {
+    Object.keys(R).forEach(k => { if (['kas', 'gaji'].includes(k) && !ak.laporan) return; each(k, (id, d) => push(k, id, k === 'inv' && !ak.tagihan ? pick(d, ['muridId', 'jenis', 'kuota', 'status', 'jatuhTempo', 'tgl', 'freq', 'bayar', 'paketN', 'prog', 'periode', 'qty']) : d)); });
+    return all;
+  }
   if (role === 'admin') { Object.keys(R).forEach(k => each(k, (id, d) => push(k, id, d))); return all; }
   ['set', 'prog', 'libur', 'materi'].forEach(k => each(k, (id, d) => push(k, id, d)));
   if (role === 'guru') {
@@ -1773,6 +1795,7 @@ function demoSeed() {
   P('guru', 'G02', { nama: 'Laoshi Kevin', wa: '081311110002', alamat: 'Jl. Kenari No. 3', tersedia: av([1, 3, 4, 5], '17:00', '21:00'), bank: 'Mandiri', noRek: '1230002222', atasNama: 'Kevin Wijaya', pin: '222222', status: 'Aktif', prog: ['O1', 'O3', 'O4', 'O5'], catatan: 'Spesialis HSK & TOCFL online' });
   P('guru', 'G03', { nama: 'Laoshi Mei Lin', wa: '081311110003', alamat: 'Perum Griya Asri B-7', tersedia: [...av([3], '14:00', '18:00'), ...av([6], '08:00', '15:00', 'S4')], bank: 'BCA', noRek: '1110003333', atasNama: 'Mei Lin', pin: '333333', status: 'Aktif', prog: ['S3', 'S4', 'S6'], catatan: 'Kelas anak' });
   P('guru', 'G04', { nama: 'Laoshi Yuli', wa: '081311110004', alamat: 'Jl. Anggrek No. 21', tersedia: av([2, 3, 5], '15:00', '19:00'), bank: 'BRI', noRek: '0040004444', atasNama: 'Yuliana', pin: '444444', status: 'Aktif', prog: ['H1', 'O1', 'O4', 'S5'] });
+  rows.guru.G01.tglLahir = '1994-08-17'; rows.guru.G02.tglLahir = '1996' + addDays(T, 3).slice(4); rows.guru.G03.tglLahir = '1992' + T.slice(4); rows.guru.G04.tglLahir = '1998-03-08';
   const mulaiK = ago(200);
   P('kelas', 'KG1', { nama: 'Group Kids A', prog: 'S4', guruId: 'G03', jadwal: [{ h: 6, j: '09:00' }], durasi: 90, kapasitas: 4, mode: 'Di Center', lokasi: 'Center Huatong', muridIds: [], mulai: mulaiK, aktif: true });
   P('kelas', 'KG2', { nama: 'Grup Sabtu 10:45 (campuran)', prog: '', fee: 140000, guruId: 'G03', jadwal: [{ h: 6, j: '10:45' }], durasi: 90, kapasitas: 4, mode: 'Di Center', lokasi: 'Center Huatong', muridIds: [], mulai: mulaiK, aktif: true });
@@ -1946,7 +1969,7 @@ function demoSeed() {
   P('materi', 'MT-QZ', { judul: 'Latihan pilihan ganda: kosakata dasar', level: 'Semua', prog: 'semua', ket: '5 soal, ada gambar & audio', tipe: 'quiz', quizId: 'QZ1', tgl: ago(4), oleh: 'admin' });
   P('qres', 'QZ1|HT003', { quizId: 'QZ1', muridId: 'HT003', jawab: [1, 0, 1, 1, 1], benar: 4, total: 5, nilai: 80, detik: 214, waktu: new Date(Date.now() - 864e5 * 2).toISOString(), percobaan: 1, review: [1, 0, 1, 2, 1] });
   P('qres', 'QZ1|HT009', { quizId: 'QZ1', muridId: 'HT009', jawab: [1, 1, 1, 0, 1], benar: 3, total: 5, nilai: 60, detik: 305, waktu: new Date(Date.now() - 864e5).toISOString(), percobaan: 1, review: [1, 0, 1, 2, 1] });
-  return { v: 5, rows, sess: {}, adminPass: 'huatong123' };
+  return { v: 5, rows, sess: {}, adminPass: 'huatong123', admins: { staf: { pass: 'staf123', nama: 'Staf Admin' } } };
 }
 /** file contoh demo: slide SVG, poster angka & audio "ding" (WAV) dibuat langsung di browser */
 function demoFiles() {
@@ -1996,7 +2019,7 @@ function renderAdmin() {
   $('#app').innerHTML = `<div class="shell">
     <aside class="side" id="side">
       <div class="brand"><img src="${LOGO}" alt=""><div><b>${esc(st.namaLembaga || 'Huatong')}</b><span>Portal Admin</span></div></div>
-      ${NAV.map(([k, l, i, g]) => { const h = g !== grp ? `<div class="nav-label">${g}</div>` : ''; grp = g; return h + `<button class="nav-item ${S.page === k ? 'on' : ''}" data-page="${k}" onclick="go('${k}')">${ic(i)}<span>${l}</span><span class="cnt hidden" data-cnt="${k}"></span></button>`; }).join('')}
+      ${NAV.filter(navOK).map(([k, l, i, g]) => { const h = g !== grp ? `<div class="nav-label">${g}</div>` : ''; grp = g; return h + `<button class="nav-item ${S.page === k ? 'on' : ''}" data-page="${k}" onclick="go('${k}')">${ic(i)}<span>${l}</span><span class="cnt hidden" data-cnt="${k}"></span></button>`; }).join('')}
       <div class="spacer" style="min-height:12px"></div>
       <button class="nav-item" onclick="logout()">${ic('logout')}<span>Keluar</span></button>
     </aside>
@@ -2006,7 +2029,7 @@ function renderAdmin() {
         <button class="icon-btn menu-btn" onclick="toggleSide(true)">${ic('menu')}</button>
         <h2 id="pageTitle"></h2><div class="spacer"></div>
         <button class="icon-btn" title="Muat ulang data" onclick="refreshAll()">${ic('refresh')}</button>
-        <div class="user-pill"><span class="nm">Administrator</span><div class="avatar">AD</div></div>
+        <div class="user-pill"><span class="nm">${AK().owner ? 'Owner' : esc(SES.nama || SES.uid) + ' · Staf'}</span><div class="avatar">${AK().owner ? 'OW' : esc(initials(SES.nama || SES.uid))}</div></div>
       </div>
       <div class="content" id="page"></div>
     </div></div>`;
@@ -2016,6 +2039,7 @@ function renderAdmin() {
 async function refreshAll() { if (await reload()) { rerender(); toast('Data terbaru dimuat'); } }
 function toggleSide(on) { $('#side').classList.toggle('open', on); $('#scrim').classList.toggle('hidden', !on); }
 function go(p) {
+  if (p === 'keuangan' && !keuOK()) return toast('Laporan keuangan hanya untuk owner', true);
   S.page = p;
   $$('.nav-item[data-page]').forEach(b => b.classList.toggle('on', b.dataset.page === p));
   toggleSide(false); renderPage(true);
@@ -2034,7 +2058,7 @@ function updateCounts() {
   const c = {
     izin: L('izin').filter(i => i.status === 'menunggu').length,
     rapor: L('rapor').filter(r => r.status === 'review').length,
-    keuangan: L('inv').filter(i => i.status === 'menunggu').length,
+    keuangan: keuOK() ? L('inv').filter(i => i.status === 'menunggu').length : 0,
     trial: L('trial').filter(t => t.status === 'Terjadwal' && t.tglTrial >= todayStr() && t.tglTrial <= addDays(todayStr(), 7)).length
   };
   Object.entries(c).forEach(([k, n]) => { const e = $(`[data-cnt="${k}"]`); if (e) { e.textContent = n; e.classList.toggle('hidden', !n); } });
@@ -2061,24 +2085,26 @@ PAGES.dashboard = () => {
   const trialW = L('trial').filter(x => x.status === 'Terjadwal' && x.tglTrial >= t && x.tglTrial <= addDays(t, 7));
   const alerts = [
     izin.length && ['amber', '🙋', `${izin.length} izin laoshi menunggu persetujuan`, `go('izin')`],
-    wait.length && ['or', '🧾', `${wait.length} bukti bayar perlu dikonfirmasi`, `S.tab.keu='tagihan';S.f.invF='menunggu';go('keuangan')`],
-    jatuh.length && ['red', '⏰', `${jatuh.length} tagihan jatuh tempo · ${rp(sum(jatuh, i => i.nominal))}`, `S.tab.keu='tagihan';S.f.invF='jatuh';go('keuangan')`],
+    keuOK() && wait.length && ['or', '🧾', `${wait.length} bukti bayar perlu dikonfirmasi`, `S.tab.keu='tagihan';S.f.invF='menunggu';go('keuangan')`],
+    keuOK() && jatuh.length && ['red', '⏰', `${jatuh.length} tagihan jatuh tempo · ${rp(sum(jatuh, i => i.nominal))}`, `S.tab.keu='tagihan';S.f.invF='jatuh';go('keuangan')`],
     rev.length && ['green', '🏅', `${rev.length} report card menunggu review`, `S.f.rapSt='review';go('rapor')`],
-    pkLow.length && ['pu', '📦', `${pkLow.length} murid perlu tagihan paket berikutnya: ${pkLow.map(x => esc(muridNama(x.d.muridId).split(' ')[0])).join(', ')}`, `S.tab.keu='tagihan';go('keuangan');setTimeout(()=>genTagihan(),300)`],
+    keuOK() && pkLow.length && ['pu', '📦', `${pkLow.length} murid perlu tagihan paket berikutnya: ${pkLow.map(x => esc(muridNama(x.d.muridId).split(' ')[0])).join(', ')}`, `S.tab.keu='tagihan';go('keuangan');setTimeout(()=>genTagihan(),300)`],
     bentrok.length && ['red', '⛔', `${bentrok.length} jadwal bentrok (laoshi/murid)`, `S.tab.kls='bentrok';go('kelas')`],
     trialW.length && ['sky', '✨', `${trialW.length} trial class dalam 7 hari ke depan`, `go('trial')`]
   ].filter(Boolean);
   return `
   <div class="hero"><img class="hero-logo" src="${LOGO}" alt=""><div><h2>你好, Admin! 👋</h2><p>${fmtDay(t)} · ${ses.filter(s => s.state === 'ok').length} kelas hari ini</p></div></div>
-  <div class="tiles desktop-hide">${NAV.slice(1).map(([k, l, i, g, bg]) => `<button class="tile ${bg}" onclick="go('${k}')">${ic(i)}${l}</button>`).join('')}</div>
+  <div class="tiles desktop-hide">${NAV.slice(1).filter(navOK).map(([k, l, i, g, bg]) => `<button class="tile ${bg}" onclick="go('${k}')">${ic(i)}${l}</button>`).join('')}</div>
   <div class="grid g4">
     <div class="stat bg-or click" onclick="go('murid')"><span class="lbl">Murid aktif</span><span class="val num">${aktif.length}</span><span class="sub">${L('trial').filter(x => x.status === 'Daftar' && (x.mulaiBulan || '') > m).length} pendaftar bulan depan</span></div>
     <div class="stat bg-pu click" onclick="go('jadwal')"><span class="lbl">Kelas hari ini</span><span class="val num">${ses.filter(s => s.state === 'ok').length}</span><span class="sub">${guruAktif().length} laoshi aktif</span></div>
-    <div class="stat bg-red click" onclick="S.tab.keu='tagihan';S.f.invF='semua_belum';go('keuangan')"><span class="lbl">Belum lunas</span><span class="val num" style="color:var(--red-d)">${pt.length}</span><span class="sub">${rp(sum(pt, i => i.nominal))}</span></div>
-    <div class="stat bg-green click" onclick="S.tab.keu='ringkas';go('keuangan')"><span class="lbl">Saldo ${BULAN[+m.slice(5) - 1]}</span><span class="val num" style="font-size:22px">${rp(km.net)}</span><span class="sub">masuk ${rp(km.masuk)}</span></div>
+    ${keuOK() ? '' : `<div class="stat bg-green click" onclick="go('trial')"><span class="lbl">Trial 7 hari</span><span class="val num">${trialW.length}</span><span class="sub">terjadwal</span></div><div class="stat bg-amber click" onclick="go('izin')"><span class="lbl">Izin laoshi</span><span class="val num">${izin.length}</span><span class="sub">menunggu</span></div>`}
+    ${keuOK() ? `<div class="stat bg-red click" onclick="S.tab.keu='tagihan';S.f.invF='semua_belum';go('keuangan')"><span class="lbl">Belum lunas</span><span class="val num" style="color:var(--red-d)">${pt.length}</span><span class="sub">${rp(sum(pt, i => i.nominal))}</span></div>
+    <div class="stat bg-green click" onclick="S.tab.keu='ringkas';go('keuangan')"><span class="lbl">Saldo ${BULAN[+m.slice(5) - 1]}</span><span class="val num" style="font-size:22px">${rp(km.net)}</span><span class="sub">masuk ${rp(km.masuk)}</span></div>` : ''}
   </div>
   ${alerts.length ? `<div class="col">${alerts.map(a => `<div class="alert ${a[0]}"><div class="ai">${a[1]}</div><div class="at b">${a[2]}</div><button class="btn sm ghost" onclick="${a[3]}">Buka ${ic('arrow')}</button></div>`).join('')}</div>` : ''}
   ${sisaCard()}
+  ${ultahCard()}
   <div class="grid g2">
     <div class="card"><div class="card-head"><h3>Jadwal hari ini</h3><div class="spacer"></div><button class="btn sm ghost" onclick="go('absensi')">Pantau absensi</button></div>
       ${ses.length ? ses.map(s => sessLi(s)).join('') : `<div class="empty">${dayInfo(t).nama ? '🏖️ ' + esc(dayInfo(t).nama) : 'Tidak ada kelas hari ini'}</div>`}</div>
@@ -2327,7 +2353,7 @@ function muridDetail(id) {
       <dt>Paket</dt><dd>${esc(paketNama(m))} · ${rp(m.harga)}${m.kuota ? ' · ' + m.kuota + ' pertemuan' : ''}</dd>${m.billing === 'paket' ? `<dt>Tagihan berikutnya</dt><dd><b>${fmtDateLong(dueNext(m))}</b></dd>` : ''}<dt>Tanggal masuk</dt><dd>${fmtDateLong(m.tglMasuk)}</dd><dt>Report card</dt><dd>${m.raporMode === 'paket' ? 'Per paket' : 'Per bulan'}</dd>${(m.cuti || []).concat(m.khusus || []).length ? `<dt>Periode khusus</dt><dd>${(m.cuti || []).concat(m.khusus || []).map(prText).join('<br>')}</dd>` : ''}<dt>Status</dt><dd>${aktifBadge(m.status)}</dd><dt>Catatan</dt><dd>${esc(m.catatan || '-')}</dd></dl>
     <h4 style="margin:16px 0 6px">Absensi terakhir</h4>${ab.slice(0, 8).map(a => `<div class="li"><div class="meta"><b>${fmtDay(a.tgl)}</b><span class="xs muted">${esc(kelasNama(G('kelas', a.kelasId)))}${a.waktuFoto ? ' · foto ' + fmtTime(a.waktuFoto) : ''}</span></div>${a.foto ? thumb(a.foto, 'sm') : ''}${stBadge(a.status)}</div>`).join('') || '<div class="empty">Belum ada absensi</div>'}
     ${quizMuridHTML(id)}
-    <h4 style="margin:16px 0 6px">Tagihan</h4>${invs.slice(0, 6).map(i => `<div class="li"><div class="meta"><b>${esc(invJudul(i))}</b><span class="xs muted">${rp(i.nominal)} · jatuh tempo ${fmtDate(i.jatuhTempo)}</span></div>${invBadge(i)}</div>`).join('') || '<div class="empty">Belum ada tagihan</div>'}`,
+    <h4 style="margin:16px 0 6px">Tagihan</h4>${invs.slice(0, 6).map(i => `<div class="li"><div class="meta"><b>${esc(invJudul(i))}</b><span class="xs muted">${AK().tagihan ? rp(i.nominal) + ' · ' : ''}jatuh tempo ${fmtDate(i.jatuhTempo)}</span></div>${invBadge(i)}</div>`).join('') || '<div class="empty">Belum ada tagihan</div>'}`,
     `<button class="btn ghost" onclick="aksesOrtu('${id}')">${ic('key')} Akses ortu</button><button class="btn" onclick="formMurid('${id}')">${ic('edit')} Edit</button>`, 'wide');
 }
 
@@ -2338,7 +2364,7 @@ PAGES.guru = () => {
   const list = L('guru').sort(byStr(g => g.id));
   return `<div class="row"><div class="spacer"></div><button class="btn" onclick="formGuru()">${ic('plus')} Tambah Laoshi</button></div>
   <div class="grid g3">${list.map(g => { const ks = L('kelas').filter(k => kelasNow(k) && !k.demo && k.guruId === g.id); return `<div class="card"><div class="row" style="flex-wrap:nowrap">${avatarG(g, 'lg')}<div style="min-width:0;flex:1"><h3 style="margin:0">${esc(g.nama)}</h3><div class="xs muted">${g.id} · ${(g.prog || []).map(p => progOf(p).nama).join(', ') || '-'}</div></div>${aktifBadge(g.status)}</div>
-    <dl class="kv" style="grid-template-columns:96px 1fr;margin:12px 0;font-size:13px"><dt>WhatsApp</dt><dd>${esc(g.wa || '-')}</dd><dt>Tinggal di</dt><dd>${esc(g.alamat || '-')}</dd><dt>Tersedia</dt><dd>${esc(availText(g))}</dd><dt>Rekening</dt><dd>${esc([g.bank, g.noRek].filter(Boolean).join(' ') || '-')}${g.atasNama ? '<div class="xs muted">a.n. ' + esc(g.atasNama) + '</div>' : ''}</dd><dt>Mengajar</dt><dd>${ks.length} kelas · ${new Set(ks.flatMap(k => k.muridIds || [])).size} murid</dd></dl>
+    <dl class="kv" style="grid-template-columns:96px 1fr;margin:12px 0;font-size:13px"><dt>WhatsApp</dt><dd>${esc(g.wa || '-')}</dd><dt>Ulang tahun</dt><dd>${ultahText(g)}</dd><dt>Tinggal di</dt><dd>${esc(g.alamat || '-')}</dd><dt>Tersedia</dt><dd>${esc(availText(g))}</dd><dt>Rekening</dt><dd>${esc([g.bank, g.noRek].filter(Boolean).join(' ') || '-')}${g.atasNama ? '<div class="xs muted">a.n. ' + esc(g.atasNama) + '</div>' : ''}</dd><dt>Mengajar</dt><dd>${ks.length} kelas · ${new Set(ks.flatMap(k => k.muridIds || [])).size} murid</dd></dl>
     <div class="row" style="gap:6px">${fileChip(g.ktp, 'KTP')}${fileChip(g.cv, 'CV')}${!g.ktp && !g.cv ? '<span class="xs muted">KTP/CV belum diunggah</span>' : ''}</div>
     <div class="row" style="margin-top:12px;gap:6px"><button class="btn sm ghost" onclick="jadwalGuru('${g.id}')">${ic('cal')} Jadwal</button><button class="btn sm ghost" onclick="aksesGuru('${g.id}')">${ic('key')} Akses</button><button class="btn sm ghost" onclick="formGuru('${g.id}')">${ic('edit')} Edit</button><div class="spacer"></div><button class="icon-btn danger" onclick="delGuru('${g.id}')">${ic('trash')}</button></div></div>`; }).join('') || '<div class="card empty">Belum ada laoshi</div>'}</div>`;
 };
@@ -2365,6 +2391,7 @@ function formGuru(id) {
     ${fld('Nama *', 'nama', g.nama, 'full', true, 'text', 'placeholder="contoh: Laoshi Vivian"')}
     ${fld('No. WhatsApp *', 'wa', g.wa, '', true, 'tel')}
     ${sel('Status', 'status', ['Aktif', 'Nonaktif'], g.status)}
+    ${fld('Tanggal lahir (ulang tahun)', 'tglLahir', g.tglLahir || '', '', false, 'date')}
     ${fld('Tempat tinggal', 'alamat', g.alamat, 'full')}
     <div class="field full"><label>Program yang diajar</label><div class="row">${progList().map(p => `<label class="check"><input type="checkbox" name="prog_${p.id}" value="1" ${(g.prog || []).includes(p.id) ? 'checked' : ''}> ${esc(p.nama)}</label>`).join('')}</div></div>
     <div class="field full"><label>Jadwal tersedia</label>${availEditor(g.tersedia)}</div>
@@ -2382,7 +2409,7 @@ function formGuru(id) {
 async function saveGuru(e, id) {
   e.preventDefault();
   const form = e.target, f = formData(form), isNew = !id, gid = id || nextId('guru', 'G', 2), old = G('guru', gid) || {};
-  const g = { ...old, id: gid, nama: f.nama, wa: f.wa, status: f.status, alamat: f.alamat, bank: f.bank, noRek: f.noRek, atasNama: f.atasNama, catatan: f.catatan, prog: progList().filter(p => f['prog_' + p.id]).map(p => p.id), tersedia: readAvail(), pin: old.pin || randDigits(6), fee: {} };
+  const g = { ...old, id: gid, nama: f.nama, wa: f.wa, status: f.status, tglLahir: f.tglLahir || '', alamat: f.alamat, bank: f.bank, noRek: f.noRek, atasNama: f.atasNama, catatan: f.catatan, prog: progList().filter(p => f['prog_' + p.id]).map(p => p.id), tersedia: readAvail(), pin: old.pin || randDigits(6), fee: {} };
   progList().forEach(p => { if (+f['fee_' + p.id]) g.fee[p.id] = +f['fee_' + p.id]; });
   try {
     if (form.fFoto.files[0]) g.foto = await uploadData(await processImage(form.fFoto.files[0], { max: 480, q: .75 }), 'foto', 'foto-' + gid + '.jpg');
@@ -2712,7 +2739,12 @@ function trialToMurid(id) {
 /* =========================================================
    LAPORAN KEUANGAN (arus kas, tagihan, pemasukan lain, pengeluaran, gaji)
    ========================================================= */
-PAGES.keuangan = () => `<div class="row">${tabsHTML('keu', [['ringkas', 'Arus kas (uang masuk)'], ['bulanan', 'Omset & laba per bulan'], ['tagihan', 'Tagihan les'], ['lain', 'Pemasukan lain'], ['keluar', 'Pengeluaran'], ['gaji', 'Gaji laoshi']], 'ringkas')}</div><div id="tb-keu" class="tab-body">${TABFN.keu(S.tab.keu)}</div>`;
+PAGES.keuangan = () => {
+  if (!keuOK()) return '<div class="card"><div class="empty">🔒 Laporan keuangan hanya untuk owner.</div></div>';
+  const tabs = [['ringkas', 'Arus kas (uang masuk)'], ['bulanan', 'Omset & laba per bulan'], ['tagihan', 'Tagihan les'], ['lain', 'Pemasukan lain'], ['keluar', 'Pengeluaran'], ['gaji', 'Gaji laoshi']].filter(([k]) => AK().laporan || k === 'tagihan');
+  if (!tabs.some(([k]) => k === S.tab.keu)) S.tab.keu = tabs[0][0];
+  return `<div class="row">${tabsHTML('keu', tabs, tabs[0][0])}</div><div id="tb-keu" class="tab-body">${TABFN.keu(S.tab.keu)}</div>`;
+};
 TABFN.keu = k => ({ ringkas: keuRingkas, bulanan: keuBulanan, tagihan: keuTagihan, lain: () => keuKas('masuk'), keluar: () => keuKas('keluar'), gaji: keuGaji })[k]();
 const KAT_MASUK = ['Pendaftaran', 'Penjualan buku', 'Event / workshop', 'Lainnya'];
 const KAT_KELUAR = ['Reimburse', 'Operasional', 'Sewa tempat', 'Marketing', 'Gaji laoshi', 'Lainnya'];
@@ -3237,7 +3269,8 @@ PAGES.pengaturan = () => {
     <form class="row" onsubmit="addLibur(event)"><input class="input" type="date" name="tgl" required style="max-width:170px"><input class="input" name="nama" placeholder="Keterangan" required style="flex:1;min-width:140px"><button class="btn sm">${ic('plus')}</button></form>
     <div style="margin-top:8px">${L('libur').sort(byStr(x => x.id)).map(x => `<div class="li"><div class="meta"><b>${fmtDay(x.id)}</b><span class="xs muted">${esc(x.nama)}</span></div><button class="icon-btn danger" onclick="del('libur','${x.id}','Dihapus').then(rerender)">${ic('trash')}</button></div>`).join('') || '<div class="xs muted">Belum ada libur lembaga</div>'}</div>
     <h4 style="margin:12px 0 4px;font-size:14px">Libur nasional berikutnya</h4><div class="chips">${up.map(([d, n]) => `<span class="badge b-red">${fmtDate(d)} · ${esc(n)}</span>`).join('')}</div></div>
-  <div class="card"><h3>Akun admin</h3><form class="form-grid" onsubmit="gantiPass(event)">${fld('Password lama', 'old', '', 'full', true, 'password')}${fld('Password baru (min. 6)', 'n1', '', '', true, 'password')}${fld('Ulangi password baru', 'n2', '', '', true, 'password')}<div class="full"><button class="btn">${ic('key')} Ganti password</button></div></form></div>
+  ${AK().owner ? adminAksesCard() : ''}
+  <div class="card"><h3>Password saya <span class="xs muted">· ${esc(SES.uid)}</span></h3><form class="form-grid" onsubmit="gantiPass(event)">${fld('Password lama', 'old', '', 'full', true, 'password')}${fld('Password baru (min. 6)', 'n1', '', '', true, 'password')}${fld('Ulangi password baru', 'n2', '', '', true, 'password')}<div class="full"><button class="btn">${ic('key')} Ganti password</button></div></form></div>
   <div class="card"><h3>Penyimpanan foto & file</h3><div id="statBox" class="small muted">Memuat…</div>
     <form class="row" style="margin-top:10px" onsubmit="purgeFoto(event)"><span class="small">Hapus foto absensi lebih lama dari</span><select class="input" name="bln" style="max-width:120px">${[3, 6, 12].map(n => `<option value="${n}" ${n === 6 ? 'selected' : ''}>${n} bulan</option>`).join('')}</select><button class="btn sm ghost">${ic('trash')} Bersihkan</button></form>
     <p class="xs muted" style="margin-top:6px">Data absensinya (status, waktu, lokasi) tetap tersimpan — hanya file fotonya yang dihapus agar kuota database gratis Supabase (500 MB) tetap cukup.</p>
@@ -4049,13 +4082,77 @@ function progFilterBar() {
 }
 function progFilter() { $$('#progTbl tr[data-p]').forEach(tr => { const p = G('prog', tr.dataset.p); tr.style.display = p && progSearch(p, S.f.progQ) && (!S.f.progKat || katOf(p) === S.f.progKat) ? '' : 'none'; }); }
 /* =========================================================
+   REVISI 5 (9 Des 2026): laporan keuangan khusus OWNER + akun staf admin
+   ========================================================= */
+const navOK = n => n[0] !== 'keuangan' || keuOK();
+function adminAksesCard() {
+  const st = SET().stafAkses || {};
+  setTimeout(adminListLoad, 30);
+  return `<div class="card"><div class="card-head"><h3>🔒 Akun admin & akses</h3><div class="spacer"></div><button class="btn sm" onclick="formAdmin()">${ic('plus')} Akun staf</button></div>
+    <p class="small muted" style="margin-top:0">Anda masuk sebagai <b>Owner</b> (akses penuh). Buat akun <b>staf admin</b> untuk karyawan — staf bisa mengurus murid, jadwal, absensi, kelas, report card, dll., tapi <b>laporan keuangan terkunci</b> (data kas, gaji & nominal tagihan tidak dikirim ke perangkat staf).</p>
+    <div id="admBox" class="small muted">Memuat akun…</div>
+    <h4 style="margin:14px 0 6px">Yang boleh dibuka staf</h4>
+    <form id="fAks" class="col" style="gap:6px" onchange="saveAkses()">
+      <label class="check"><input type="checkbox" name="tagihan" ${st.tagihan ? 'checked' : ''}> <span><b>Tagihan les</b> — buat tagihan, konfirmasi bukti bayar, kirim invoice (nominal terlihat)</span></label>
+      <label class="check"><input type="checkbox" name="laporan" ${st.laporan ? 'checked' : ''}> <span><b>Laporan keuangan lengkap</b> — arus kas, omset & laba, pemasukan, pengeluaran, gaji laoshi</span></label>
+    </form><p class="xs muted">Default: keduanya tidak dicentang → menu Laporan Keuangan hilang untuk staf.</p></div>`;
+}
+async function adminListLoad() {
+  const box = $('#admBox'); if (!box) return;
+  try {
+    const L0 = await API.adminList(SES.token);
+    box.innerHTML = L0.map(a => `<div class="li"><div class="avatar" style="background:${a.level === 'owner' ? 'var(--or-50)' : 'var(--pu-50)'};color:${a.level === 'owner' ? 'var(--or-d)' : 'var(--pu-d)'}">${esc(initials(a.nama || a.username))}</div><div class="meta"><b>${esc(a.nama || a.username)}</b><span class="xs muted">username: ${esc(a.username)}</span></div><span class="badge ${a.level === 'owner' ? 'b-or' : 'b-pu'}">${a.level === 'owner' ? 'Owner' : 'Staf'}</span>
+      ${a.level === 'owner' ? '' : `<button class="icon-btn" title="Ubah / reset password" onclick="formAdmin('${esc(a.username)}','${esc(a.nama || '')}')">${ic('edit')}</button><button class="icon-btn danger" title="Hapus akun" onclick="delAdmin('${esc(a.username)}')">${ic('trash')}</button>`}</div>`).join('') || '<div class="empty">Belum ada akun</div>';
+  } catch (e) { box.textContent = e.message; }
+}
+function formAdmin(u, nama) {
+  modal(u ? 'Ubah akun staf' : 'Akun staf admin baru', `<form id="fAdm" class="form-grid" onsubmit="saveAdmin(event,${u ? 1 : 0})">
+    ${fld('Nama', 'nama', nama || '', '', false, 'text', 'placeholder="contoh: Brenda"')}
+    ${fld('Username (untuk login)', 'user', u || '', '', true, 'text', `placeholder="contoh: brenda" autocapitalize="off" ${u ? 'readonly' : ''}`)}
+    ${fld(u ? 'Password baru (kosongkan bila tidak diganti)' : 'Password awal (min. 6)', 'pass', '', 'full', !u, 'text', 'autocomplete="off"')}
+    <p class="full xs muted" style="margin:0">Staf login di halaman Admin dengan username & password ini, lalu diminta mengganti password.</p>
+  </form>`, `<button class="btn ghost" onclick="closeModal()">Batal</button><button class="btn" onclick="$('#fAdm').requestSubmit()">${ic('ok')} Simpan</button>`);
+}
+async function saveAdmin(e, edit) {
+  e.preventDefault(); const f = formData(e.target);
+  try { await API.adminPut(SES.token, f.user, f.nama, f.pass); toast(edit ? 'Akun diperbarui ✓' : 'Akun staf dibuat ✓'); closeModal(); adminListLoad(); }
+  catch (err) { toast(err.message, true); }
+}
+function delAdmin(u) {
+  confirmBox(`Hapus akun staf <b>${esc(u)}</b>? Akun ini tidak bisa login lagi.`, async () => { try { await API.adminDel(SES.token, u); toast('Akun dihapus'); adminListLoad(); } catch (e) { toast(e.message, true); } }, 'Ya, hapus');
+}
+async function saveAkses() {
+  const f = $('#fAks'); await put('set', { ...SET(), id: 'main', stafAkses: { tagihan: f.tagihan.checked, laporan: f.laporan.checked } }, 'Akses staf disimpan ✓');
+}
+
+/* ---------- ulang tahun laoshi ---------- */
+/** ulang tahun berikutnya: { tgl, hari (0 = hari ini), umur } */
+function ultahNext(lahir, from = todayStr()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(lahir || '')) return null;
+  const y = +from.slice(0, 4), md = lahir.slice(5);
+  const on = yy => { const d = `${yy}-${md}`; return md === '02-29' && new Date(yy, 1, 29).getMonth() !== 1 ? `${yy}-02-28` : d; };
+  let tgl = on(y); if (tgl < from) tgl = on(y + 1);
+  return { tgl, hari: Math.round((Date.parse(tgl) - Date.parse(from)) / 864e5), umur: +tgl.slice(0, 4) - +lahir.slice(0, 4) };
+}
+const ultahText = g => { const u = ultahNext(g.tglLahir); return u ? `${fmtDate(g.tglLahir)}${u.hari === 0 ? ' · 🎉 hari ini!' : u.hari <= 7 ? ` · 🎂 ${u.hari} hari lagi` : ''}` : '-'; };
+function ultahList(days = 14) {
+  return L('guru').filter(g => (g.status || 'Aktif') === 'Aktif').map(g => ({ g, u: ultahNext(g.tglLahir) })).filter(x => x.u && x.u.hari <= days).sort((a, b) => a.u.hari - b.u.hari);
+}
+function ultahCard() {
+  const l = ultahList(14); if (!l.length) return '';
+  return `<div class="card ultah"><div class="card-head"><h3>🎂 Ulang tahun laoshi</h3><span class="xs muted">14 hari ke depan</span></div>
+    ${l.map(({ g, u }) => `<div class="li">${avatarG(g)}<div class="meta"><b>${esc(g.nama)}</b><span class="xs muted">${fmtDay(u.tgl)} · ${u.umur} tahun</span></div>
+      ${u.hari === 0 ? '<span class="badge b-or">🎉 Hari ini</span>' : `<span class="badge b-gray">${u.hari} hari lagi</span>`}
+      <button class="btn sm wa" onclick="openWa('${esc(g.wa || '')}', ${esc(JSON.stringify(`Selamat ulang tahun, ${g.nama}! 🎂🎉 Terima kasih atas dedikasinya mengajar di ${SET().namaLembaga || 'Huatong'}. Semoga sehat, bahagia & sukses selalu. 生日快乐！`))})">${ic('wa')} Ucapkan</button></div>`).join('')}</div>`;
+}
+/* =========================================================
    PORTAL LAOSHI
    ========================================================= */
 const ptop = (nama, sub) => `<div class="ptop"><div class="pbrand"><img src="${LOGO}" alt=""><div style="min-width:0"><b>${esc(SET().namaLembaga || 'Huatong')}</b><span>${sub}</span></div></div><div class="spacer"></div>${bellBtn()}<button class="icon-btn" title="Muat ulang" onclick="refreshAll()">${ic('refresh')}</button><button class="btn sm ghost" onclick="logout()">${ic('logout')}<span class="hide-xs"> Keluar</span></button></div>`;
 function renderGuru(anim = true) {
   const g = G('guru', S.uid) || { nama: S.uid }, t = todayStr(), n = sessionsOn(t).filter(s => s.guruId === S.uid && (s.state === 'ok' || s.trial)).length;
   $('#app').innerHTML = `${ptop(g.nama, 'Portal Laoshi')}<div class="pwrap ${anim ? 'fx' : ''}">
-    <div class="hero">${g.foto ? avatarG(g, 'xl') : `<div class="avatar xl">${initials(g.nama)}</div>`}<div style="min-width:0"><h2>你好, ${esc(g.nama)}!</h2><p>${fmtDay(t)} · ${n ? n + ' kelas hari ini' : 'tidak ada kelas hari ini'}</p></div></div>
+    <div class="hero">${g.foto ? avatarG(g, 'xl') : `<div class="avatar xl">${initials(g.nama)}</div>`}<div style="min-width:0"><h2>${(ultahNext(g.tglLahir) || {}).hari === 0 ? '🎂 生日快乐, ' + esc(g.nama) + '!' : '你好, ' + esc(g.nama) + '!'}</h2><p>${(ultahNext(g.tglLahir) || {}).hari === 0 ? 'Selamat ulang tahun! Terima kasih sudah mengajar bersama Huatong 🎉 · ' : ''}${fmtDay(t)} · ${n ? n + ' kelas hari ini' : 'tidak ada kelas hari ini'}</p></div></div>
     <div class="row">${tabsHTML('gp', [['hari', 'Hari ini'], ['jadwal', 'Jadwal'], ['rapor', 'Report card'], ['tugas', 'Tugas'], ['materi', 'Materi'], ['quiz', 'Quiz'], ['gaji', 'Slip gaji'], ['izin', 'Izin'], ['profil', 'Profil']], 'hari')}</div>
     <div id="tb-gp" class="tab-body">${TABFN.gp(S.tab.gp)}</div></div>`;
   afterRender();
